@@ -1,273 +1,150 @@
-# How to actually use this
+# How to use this
 
-One command, twenty minutes a month, in a fixed reading order. Everything below
-assumes you have run `python run.py` at least once.
+The tool answers one question: **what do I do now?** It runs every week on its own. You
+look once a month. Nothing is lost in between, because every buy, sell and pool change is
+written to a history.
 
 ---
 
-## Part 1 — The monthly session
+## The monthly routine (about 15 minutes)
 
-Pick a day and keep it. First trading day of the month works. Then:
+Open the site. On the **Plan** page, pick "35 days" or "since my last visit", then go top
+to bottom:
 
-```bash
-cd macro_rotation
-.venv\Scripts\activate          # Windows;  source .venv/bin/activate  on Mac/Linux
-python run.py
-```
-
-It refreshes prices if they're stale, processes both markets, prints a summary, and opens
-the dashboard. Two to eight minutes depending on whether it needs to download.
-
-**Read in this order. The order is the method — it stops you starting from a ticker you
-already like and reasoning backwards.**
-
-| Step | Where | The question you're answering |
+| Block | What it means | What you do |
 |---|---|---|
-| 1 | Zone blocks | Is anything **green**? Where is money rotating? |
-| 2 | Zone blocks | What's **amber**? What should I be watching for next month? |
-| 3 | Zone blocks | What's **red**? What do I refuse to buy this month, whatever it looks like? |
-| 4 | **Inside each green sector** | Which 5 names in *that* sector? Shown right under it |
-| 5 | Top 5 picks | The cross-sector view, capped at two per sector |
-| 6 | Technical setups | Is today a sensible entry price? |
-| 7 | Theme detail | Only if something looked odd and I want to know why |
+| **Sell** (red) | An exit rule fired on something bought earlier | If you own it, sell it |
+| **Buy** (green) | In the quality pool and in a buy zone today | Buy from the top, only at or below "buy up to", and place the stop the same day |
+| **Hold** | Bought earlier, nothing has broken | Nothing. Do not add |
+| **Watch** (amber) | In the pool, price not in a buy zone | Set a price alert at the "alert at" level |
 
-**If nothing is green, you are done. Buy nothing.** Most months should end here. A
-rotation system that finds something to do every month isn't a rotation system.
+If **Sell** and **Buy** are both empty, you are done. That is a normal month.
 
----
+Two conveniences that stay in your browser and are never uploaded:
 
-## Part 1b — What every recommendation has already passed
-
-The bar at the top of the overview reads:
-
-```
-EVERY RECOMMENDATION PASSED  ✓ not falling  ✓ fundamentals  ✓ estimates not being cut
-```
-
-**Not falling** — above a rising 200-day, within 25% of its 52-week high, up over six
-months, no fresh 52-week low. A short pullback inside an uptrend is allowed; a decline is
-not. Low *share price* is irrelevant — only falling matters.
-
-**Fundamentals** — revenue and profit growing, returns above the cost of capital, debt
-under control.
-
-**Estimates not being cut** — analysts haven't cut EPS estimates more than 5% in 90 days,
-aren't net cutting, and don't expect a loss or a sharp earnings fall.
-
-Each pick card also shows a **Forward** score (0–100) with a coverage badge. `high` means
-five or more analysts follow the name; `none` means no coverage, scored as average. A pick
-with rising estimates *and* high coverage is the strongest case the tool produces.
-
-If the bar shows fundamentals and estimates **struck through**, that run used `--no-gate`
-and checked price structure only. Run without it before acting.
+- **Your capital.** Type it in and every buy shows an amount, a share count and the loss
+  if the stop is hit.
+- **"mine".** Mark what you actually bought. Those rows are highlighted, and a sell on one
+  of them says "you own this".
 
 ---
 
-## Part 2 — The position sizing formula
+## How a company gets onto the buy list
 
-This is the most important arithmetic in the whole tool, and it takes ten seconds.
+### Gate 1. The financial gate (which companies)
+
+Three to four years of annual statements. A company must pass **every** test.
+
+| Test | India | US |
+|---|---|---|
+| Size | at least Rs 5,000 cr | at least $5 bn |
+| Sales growth, 3 years, a year | 10% | 7% |
+| Sales up in | 2 of 3 years | same |
+| Profit growth, 3 years, a year | 10% | 7% |
+| Profit up in | 2 of 3 years | same |
+| Loss-making years | none | none |
+| Latest-year profit | not down more than 10% | same |
+| Return on capital, average / latest | 15% / 12% | 12% / 10% |
+| Net debt to operating profit | at most 2.5x | same |
+| Interest cover (if it has net debt) | at least 4x | same |
+| Cash from operations vs profit, 3 years | at least 70% | same |
+| Share count growth a year | at most 4% | same |
+| Operating margin | not more than 4 points under its own average | same |
+
+Banks and lenders are judged on size, growth, no losses and return on equity (14% average
+in India, 12% in the US), because debt and cash-flow ratios mean nothing for a bank.
+
+The **Quality pool** page shows every company, every test and the company's own number.
+
+### Gate 2. The entry gate (when)
+
+A pool company is a buy only when all of these hold:
+
+1. **It is not falling.** Above a rising 200-day average, within 25% of its 52-week high,
+   up over six months, no new 52-week low in six months.
+2. **The price is in a buy zone.** Either a pullback to its rising 50-day average (from 3%
+   below to 6% above it), or a fresh breakout over its previous three-month high (within
+   two weeks, within 5% of that level).
+3. **It is not stretched** above its averages.
+4. **Nothing blocks it.** The market index is above its own 200-day average, the company's
+   sector is not in the avoid zone, and analysts are not cutting its earnings estimates.
+
+### The stop and the size
+
+Every buy has a stop 7% to 15% below the entry, under the recent low and the 50-day
+average. Size is set so that a stopped trade costs about 1% of your capital, capped at 10%
+per position:
 
 ```
-Shares = (Capital × Risk%) / (Entry − Stop)
+size = 1% / risk          risk 10%  ->  10% of capital
+                          risk 14%  ->   7% of capital
 ```
 
-Risk% is how much of your **total capital** you accept losing if the stop is hit. Use
-**1%**. Not 1% of the position — 1% of everything.
-
-Worked: capital ₹5,00,000, risk 1% = ₹5,000. A setup with entry ₹237 and stop ₹226 risks
-₹11 per share. `5000 / 11 = 454 shares`, a position of about ₹1,07,600.
-
-That position is 21% of your capital, which *sounds* enormous — but if the stop is hit you
-lose ₹5,000, or 1%. **The stop, not the position size, is what determines your risk.** A
-tight stop earns a bigger position; a loose one forces a smaller one, automatically.
-
-Two caps on top: no single position above 20% of capital, no single sector above 35%.
+Aim for 10 to 15 positions and no more than 3 from one sector. The tool ranks; it does not
+limit how many buys it shows.
 
 ---
 
-## Part 3 — A worked example, three months
+## When a holding is sold
 
-Illustrative numbers, showing the shape of a real sequence. Capital ₹5,00,000, 1% risk per
-position.
+Any one of these closes it:
 
-### Month 1 — the first run
+- **Stop.** Close at or below the stop. Once a position is 15% ahead, the stop moves up to
+  your entry price, so a good winner cannot become a loss.
+- **Trend.** Close more than 3% below the 200-day average.
+- **Quality.** Fresh statements no longer pass the financial gate.
 
-Terminal prints:
+Two things are flagged for you to judge and do not sell automatically: a position held 12
+months, and analysts cutting estimates on something you hold.
 
-```
-INDIA  (data through 2026-04-03)
-  LEADING   Capital goods
-  BUILDING  Power & utilities, Metals & materials
-  AVOID     IT & digital
-  TOP PICKS
-    1. CARBORUNIV.NS   Capital goods    score 82.3  pullback  [pullback 3.2R]
-    2. CUMMINSIND.NS   Capital goods    score 78.7  trend
-    3. TATAPOWER.NS    Power & utilities score 77.3 trend
-    ...
-  TECHNICAL SETUPS (23 total, best 5)
-    SRF.NS        breakout  q 83.3  entry 236.96  stop 225.63  target 304.22  risk 4.8%  5.9R
-    ...
-```
-
-**Step 1.** Capital goods is green — "cycle entry triggered, basket held". One sector, not
-five. Good; that's normal.
-
-**Step 2.** Power & Utilities and Metals are amber. Write them down. Don't buy them.
-
-**Step 3.** IT is red. It will keep appearing in momentum lists all month. Ignore it.
-
-**Step 4.** Expand the green sector. Its own top 5 sit right underneath:
-
-```
-Capital goods                                    score 82   ▾
-  #  Ticker          Score  Close   RS 1M    3M   Ext  State      Entry / stop / target
-  1  CARBORUNIV.NS      82  1,842  +6.2%  +19%   0.7  pullback   pullback 1,842 / 1,749 / 2,121  3.2R
-  2  CUMMINSIND.NS      79  3,410  +4.8%  +14%   1.3  trend      no technical entry yet
-  3  THERMAX.NS         74  4,102  +3.1%  +11%   2.1  trend      no technical entry yet
-  4  KEI.NS             71  3,240  +2.4%   +9%   0.4  pullback   pullback 3,240 / 3,088 / 3,696  3.0R
-  5  ABB.NS             68  6,880  +1.9%   +7%   2.8  extended   no technical entry yet
-  Top 5 of 30 members; 14 excluded as not buyable today.
-```
-
-Two things to read here. **Rank 1 and rank 4 have technical entries** — those rows are
-shaded, and they're the only two that come with a stop. **14 of 30 members were excluded**
-as not buyable: below a falling 50-day, stretched past 3 ATR, or failed the screen. That
-count is itself information — when 25 of 30 are excluded, the sector's move has already
-happened.
-
-**Step 5.** The cross-sector Top 5 confirms CARBORUNIV at #1.
-
-**Step 6.** Open the technical card for the full detail:
-
-```
-CARBORUNIV.NS   pullback   q 71   entry 1,842   stop 1,749   target 2,121   risk 5.0%   3.2R
-                pulled back to a rising 50-day in an intact uptrend; volume drying up (0.6x)
-```
-
-Sizing: risk per share = 1842 − 1749 = ₹93. `5000 / 93 = 53 shares` ≈ ₹97,600.
-
-Write down, before buying: **entry 1,842 · stop 1,749 · target 2,121 · 53 shares · max
-loss ₹5,000.**
-
-Pick 2 (CUMMINSIND) has no technical setup — the sector is right but there's no defined
-entry. Skip it. It'll still be there next month.
-
-### Month 2 — one works, one doesn't
-
-CARBORUNIV is at ₹1,988. Up 8%. Do nothing: it hasn't hit the target, the sector is still
-green, the stop stays at 1,749.
-
-New this month: Power & Utilities has gone **amber → green**. TATAPOWER shows a breakout,
-entry ₹412, stop ₹389, 3.8R. Risk per share ₹23 → `5000/23 = 217 shares` ≈ ₹89,400.
-
-Now two positions, ₹1,87,000 deployed of ₹5,00,000. Total risk if both stops hit: ₹10,000,
-or 2%.
-
-### Month 3 — a stop gets hit, which is the point
-
-CARBORUNIV ran to ₹2,130, above target. You sold half at target and trailed the rest — or
-you sold it all. Either is fine, as long as you decided *before* you were in it.
-
-TATAPOWER dropped to ₹385. **Below the ₹389 stop.**
-
-Sell it. Today. At a loss of ₹5,859.
-
-This is the part that decides whether the system works. At 45% wins and 3:1 reward, the
-expectancy is `0.45 × 3 − 0.55 × 1 = +0.80R` per trade. Let losers run to −3R instead of
-−1R and that goes **negative** — same hit rate, same signals, same tool. The edge is
-entirely in taking the stop.
-
-Also this month: Capital goods dropped out of green. That closes the basket thesis, so any
-remaining Capital goods position is exited regardless of profit.
+After a sale, the same company cannot be bought again for six weeks.
 
 ---
 
-## Part 4 — Situations, and what each one means
+## History: what you missed
 
-| What you see | What to do |
-|---|---|
-| Nothing green | Buy nothing. Hold cash. This is normal and correct |
-| Green sector, #1 pick has a technical setup **and** rising estimates | The strongest case the tool produces. Size it and take it |
-| Pick has a forward score but coverage is `low` | One analyst. Treat the forward score as a hint, not evidence |
-| Green sector, most members excluded from its top 5 | The move already happened. Be sceptical of what's left |
-| Green sector, pick has **no** technical setup | The *what* is right, the *when* isn't. Add to watchlist |
-| Technical setup in an **amber** sector | Half a signal. Smaller size, or wait for the sector to turn green |
-| Technical setup in a **red** sector | Skip. This is the trap the red zone exists to mark |
-| Five greens at once | Broad rally. Cap total deployment; don't take all five at full size |
-| A held sector turns from green to neutral for two months | Thesis gone. Exit the basket |
-| Position down 20% from its peak | The basket stop. Exit, whatever the dashboard says |
-| A sector jumps amber → green | That's the tool working. Amber existed to warn you |
+- **Plan page**, top: "Since 9 Oct: 3 bought, 2 sold, 1 joined the pool".
+- **History page**: one row per weekly run, every closed position with the rule that closed
+  it, and the full event log.
+- All of it lives in `state/book_<market>.json`, committed to the repository every week, so
+  the record cannot be quietly rewritten.
 
 ---
 
-## Part 5 — What not to do
+## What this tool cannot tell you
 
-**Don't skip the zone reading and jump to Top 5 Picks.** The picks are *derived* from the
-zones. Reading them alone discards the reasoning and leaves you with a momentum list.
+- **The book is a paper record.** It notes each signal at that day's closing price and
+  ignores costs and tax. If you buy three weeks later at a different price, your result
+  differs. A 6 to 12 month hold in India is also inside the short-term tax window.
+- **It has no track record yet.** The book starts on its first run. It will take a year or
+  two of signals before the numbers at the bottom of the Plan page mean anything.
+- **Yahoo's statements can be late, restated or wrong**, and coverage of smaller Indian
+  companies is thin. A company with too little data is not judged and is not in the pool.
+  Bad-loan ratios of banks are not available and are not checked.
+- **A failed download never causes a sell.** The last good statements are kept and the row
+  is marked "stale".
+- **The stop is not a guarantee.** Prices can gap through it.
+- A big winner is only sold when it loses its 200-day average or falls back to your entry
+  price, so it can give back a large part of its gain first. That is the cost of letting
+  winners run for 6 to 12 months.
 
-**Don't buy a name because it's extended and rising.** The `Ext` column is ATRs above the
-20-day. At 3+, you're chasing — the tool excludes those from picks for a reason.
-
-**Don't take a setup without writing the stop down first.** If you didn't record it, you
-won't honour it.
-
-**Don't run this daily and act daily.** Refresh as often as you like; act monthly. The
-temptation to trade what changed since yesterday is what the monthly cadence exists to
-suppress.
-
-**Don't tune the parameters because last month disappointed.** Eight knobs, and searching
-them against past returns will always find a combination that looks excellent and won't
-repeat. Freeze them until the ledger has years, not months, of data.
-
-**Don't treat 5 picks as a portfolio.** It's a shortlist to research. Five concentrated
-positions carry real single-name risk, and the score says nothing about correlation
-between them.
+Not investment advice. A screen for your own research.
 
 ---
 
-## Part 6 — First three months: do it on paper
-
-Before any money:
-
-1. **Month 1** — run it, write down the picks and every stop. Buy nothing.
-2. **Month 2** — check what happened. Were the green sectors actually stronger?
-3. **Month 3** — check again. Did a stop get hit? Would you have taken it?
-
-You need to watch the system be wrong once before you trust it. Everyone can hold a
-winner.
-
-The `ledger/` folder does this automatically — every run writes a timestamped record of
-the zones, the picks, and the technical setups with their stops, *before* you act. That's
-what makes the review honest three months later. Never delete it.
-
----
-
-## Part 7 — The one-page version
+## Commands
 
 ```
-MONTHLY
-  python run.py
-  1. Green sectors?        → none, stop here
-  2. Amber?                → watchlist only
-  3. Red?                  → refuse all month
-  4. Expand each green sector → its own top 5, with stops
-  5. Cross-sector Top 5 as a cross-check
-  6. Technical setup on that name? → entry, stop, target
-  7. Shares = (Capital × 1%) / (Entry − Stop)
-  8. Write down the stop. Then buy.
-
-HOLDING
-  Stop hit             → sell today
-  Target hit           → sell, or sell half and trail
-  Sector leaves green  → exit the basket
-  Down 20% from peak   → exit the basket
-  Nothing changed      → do nothing
-
-CAPS
-  1% capital risk per position
-  20% capital max per position
-  35% capital max per sector
+python run.py                    everything, then opens the site locally
+python run.py --market india     one market
+python run.py --no-serve         write files only
+python run.py --offline          no downloads; use what is cached
+python run.py --check INFY.NS    one company: its statements and every test
 ```
 
-Not investment advice. Every number here is a screen for your own research, and the
-example figures are illustrative, not predictions.
+Run `--check` on two or three companies you know well before trusting the pool. It prints
+the raw statement rows next to each test, so a wrong number from Yahoo is easy to spot.
+
+To change a rule, edit the numbers at the top of `engine/fundamentals.py` (financial gate),
+`engine/entry.py` (entry gate) or `engine/book.py` (exits). Change them for a reason you
+can state, not because last month disappointed.

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#EFF1EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121714" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Quality pool">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<title>Quality pool</title>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <a href="index.html">Plan</a>
+  <a href="pool.html" class="active">Quality pool</a>
+  <a href="history.html">History</a>
+</nav>
+<header>
+  <h1>Quality pool</h1>
+  <div class="sub" id="stamp">Loading…</div>
+</header>
+<div id="market-chips" class="chips"></div>
+<div id="warnings"></div>
+
+<div class="card">
+  <h2>The financial gate</h2>
+  <p class="hint">A company is in the pool only if it passes <strong>every</strong> test below on three
+  to four years of annual statements. Click a row to see each test with the company's own number.
+  Companies with too little data are not judged, and are not in the pool.</p>
+  <div id="filter" class="chips"></div>
+  <div class="scroll"><table id="uni"></table></div>
+</div>
+
+<div class="card">
+  <h2>Sectors</h2>
+  <p class="hint">Context, not a signal. A sector in the <strong>avoid</strong> zone blocks new buys
+  in it; the others only nudge the ranking.</p>
+  <div class="scroll"><table id="sectors"></table></div>
+</div>
+
+<footer>Statements come from Yahoo Finance and can be late, restated or wrong. Bad-loan ratios of
+banks are not available there and are not checked. Not investment advice.</footer>
+</div>
+<script src="app.js"></script>
+<script>
+let filt = 'pool', D = null;
+const STATE = { buy: ['buy', 's-pullback'], hold: ['hold', 's-trend'], watch: ['watch', 's-extended'],
+                not_ready: ['falling', 's-broken'], out: ['', ''] };
+
+function paint() {
+  const rows = D.universe.filter(u => filt === 'all' ? true
+    : filt === 'pool' ? u.in_pool : filt === 'failed' ? (!u.in_pool && u.kind) : !u.kind)
+    .sort((a, b) => (b.quality ?? -1) - (a.quality ?? -1));
+  const el = document.getElementById('uni');
+  el.innerHTML = `<thead><tr><th>Company</th><th>Sector</th><th class="num">Quality</th>
+    <th class="num">Sales growth</th><th class="num">Profit growth</th><th class="num">Return on capital</th>
+    <th>Status</th><th>Result</th></tr></thead><tbody>` +
+    rows.map((u, i) => `<tr class="clickable" data-i="${i}">
+      <td data-sort="${u.ticker}"><strong>${short(u.ticker)}</strong>${u.stale ? ' <span class="tag s-neutral" title="Latest refresh failed; using the last good statements">stale</span>' : ''}</td>
+      <td class="muted" data-sort="${esc(u.theme)}">${esc(u.theme)}</td>
+      <td class="num" data-sort="${u.quality ?? ''}"><strong>${num(u.quality, 0)}</strong></td>
+      <td class="num ${cls(u.rev_cagr)}" data-sort="${u.rev_cagr ?? ''}">${sgn(u.rev_cagr, 0)}</td>
+      <td class="num ${cls(u.ni_cagr)}" data-sort="${u.ni_cagr ?? ''}">${sgn(u.ni_cagr, 0)}</td>
+      <td class="num" data-sort="${u.ret_cap ?? ''}">${pct(u.ret_cap, 0)}</td>
+      <td data-sort="${u.state}">${STATE[u.state][0] ? `<span class="tag ${STATE[u.state][1]}">${STATE[u.state][0]}</span>` : ''}</td>
+      <td class="sm wrapcell" data-sort="${u.in_pool ? 1 : 0}">${u.in_pool ? '<span class="pos">passes every test</span>'
+        : `<span class="${u.kind ? 'neg' : 'muted'}">${esc((u.reasons || [])[0] || '')}${(u.reasons || []).length > 1 ? ` (+${u.reasons.length - 1} more)` : ''}</span>`}</td>
+    </tr>
+    <tr class="detail" hidden data-for="${i}"><td colspan="8">${
+      (u.checks || []).length ? `<table><thead><tr><th>Test</th><th class="num">This company</th><th>Required</th><th></th></tr></thead><tbody>` +
+        u.checks.map(c => `<tr><td>${esc(c[0])}</td><td class="num">${esc(c[1])}</td><td class="muted">${esc(c[3])}</td>
+          <td>${c[2] == null ? '<span class="muted">no data</span>' : c[2] ? '<span class="pos">pass</span>' : '<span class="neg"><strong>fail</strong></span>'}</td></tr>`).join('') +
+        `</tbody></table><p class="sm muted" style="margin:0 0 10px 16px">${u.years} years of statements, latest ${dfmt(u.as_of)}${u.kind === 'financial' ? ' · judged as a bank or lender' : ''}</p>`
+      : `<p class="sm muted" style="margin:10px 16px">${esc((u.reasons || []).join('; '))}</p>`}</td></tr>`).join('') + '</tbody>';
+  el.querySelectorAll('tr.clickable').forEach(tr => tr.onclick = () => {
+    const d = el.querySelector(`tr.detail[data-for="${tr.dataset.i}"]`); d.hidden = !d.hidden; });
+  makeSortable(el);
+}
+
+async function render() {
+  D = await loadMarket(market);
+  stamp(D);
+  const c = D.counts, n = D.universe.length;
+  const failed = D.universe.filter(u => !u.in_pool && u.kind).length;
+  const opts = [['pool', `In the pool ${c.pool}`], ['failed', `Failed ${failed}`],
+                ['nodata', `Not judged ${n - c.pool - failed}`], ['all', `All ${n}`]];
+  document.getElementById('filter').innerHTML = opts.map(([k, l]) =>
+    `<button class="chip" aria-pressed="${k === filt}" data-f="${k}">${l}</button>`).join('');
+  document.querySelectorAll('#filter .chip').forEach(b => b.onclick = () => {
+    filt = b.dataset.f;
+    document.querySelectorAll('#filter .chip').forEach(x => x.setAttribute('aria-pressed', x.dataset.f === filt));
+    paint();
+  });
+  paint();
+  const st = document.getElementById('sectors');
+  st.innerHTML = `<thead><tr><th>#</th><th>Sector</th><th>Zone</th><th class="num">Score</th>
+    <th class="num">In pool</th><th class="num">Above 50-day</th><th class="num">vs index, 1M</th><th>Reading</th></tr></thead><tbody>` +
+    D.sectors.map(s => `<tr><td data-sort="${s.rank}">${s.rank}</td><td data-sort="${esc(s.theme)}"><strong>${esc(s.theme)}</strong></td>
+      <td data-sort="${s.zone}">${zoneTag(s.zone)}</td><td class="num" data-sort="${s.score}">${num(s.score, 0)}</td>
+      <td class="num" data-sort="${s.in_pool}">${s.in_pool}</td>
+      <td class="num" data-sort="${s.breadth_50d ?? ''}">${s.breadth_50d == null ? '—' : s.breadth_50d + '%'}</td>
+      <td class="num ${cls(s.rs_1m)}" data-sort="${s.rs_1m ?? ''}">${sgn(s.rs_1m)}</td>
+      <td class="sm wrapcell muted">${esc(s.reason)}</td></tr>`).join('') + '</tbody>';
+  makeSortable(st);
+}
+marketChips(() => render().catch(showErr));
+function showErr(e) {
+  document.getElementById('stamp').textContent = 'No data loaded';
+  document.getElementById('uni').innerHTML = `<tbody><tr><td>${failureHtml(e, market)}</td></tr></tbody>`;
+}
+render().catch(showErr);
+</script>
+</body>
+</html>

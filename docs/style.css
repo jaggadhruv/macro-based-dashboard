@@ -223,3 +223,33 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
      letter-spacing:.04em;text-transform:uppercase;border:1px solid currentColor}
 .cov-high{color:var(--lead)} .cov-medium{color:var(--build)} .cov-low,.cov-none{color:var(--ink-2)}
 .fscore{font-family:var(--mono);font-weight:600}
+
+/* ---- action plan --------------------------------------------------------- */
+.controls{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;margin:0 0 14px}
+.lbl{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;
+     color:var(--ink-2);margin-bottom:5px}
+.chips.inline{display:inline-flex;margin:0}
+.capin{display:inline-flex;align-items:center;border:1px solid var(--rule);border-radius:3px;background:var(--card);
+       padding:0 9px;font-family:var(--mono)}
+.capin input{border:0;background:transparent;color:var(--ink);font:inherit;font-size:14px;padding:7px 6px;width:150px;outline:none}
+.capin:focus-within{border-color:var(--ink-2)}
+.sumline{font-size:13.5px;margin:0 0 14px;color:var(--ink-2)} .sumline strong{color:var(--ink)}
+.sumline a{color:inherit}
+.zone .body{padding:10px 18px 14px}
+.zone .body table td{vertical-align:top}
+.sm{font-size:11.5px;line-height:1.45;font-family:var(--sans);white-space:normal}
+.wrapcell{white-space:normal;min-width:170px;max-width:340px}
+tr.mine td{background:rgba(212,168,67,.10)}
+.own{font-family:var(--mono);font-size:10.5px;border:1px solid var(--rule);background:transparent;color:var(--ink-2);
+     border-radius:3px;padding:3px 7px;cursor:pointer;white-space:nowrap}
+.own.on{color:var(--build);border-color:var(--build);font-weight:600}
+.own:focus-visible{outline:2px solid var(--band);outline-offset:2px}
+.holdbar{position:relative;width:96px;height:6px;background:rgba(127,127,127,.2);border-radius:3px;overflow:hidden}
+.holdbar i{display:block;height:100%;background:var(--lead)}
+.holdbar .m6{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--ink-2)}
+.qbar .bad{color:var(--avoidc);font-family:var(--mono);font-size:12px}
+details.nr{margin-top:10px;font-size:12.5px;color:var(--ink-2)} details.nr summary{cursor:pointer}
+tr.detail>td{padding:0}
+tr.detail table td,tr.detail table th{padding:5px 12px 5px 0}
+tr.detail table{margin:8px 0 6px 16px;width:calc(100% - 32px)}
+@media(max-width:700px){.wrapcell{min-width:150px}.capin input{width:120px}}

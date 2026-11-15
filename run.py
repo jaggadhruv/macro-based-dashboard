@@ -4,18 +4,18 @@ One command. Run this and nothing else.
 
     python run.py
 
-It decides whether prices need refreshing, processes both markets, writes both
-pages, starts a local server and opens your browser.
+For each market it:
+  1. refreshes prices and financial statements when they are stale
+  2. applies the FINANCIAL GATE to every company  -> the quality pool
+  3. applies the ENTRY GATE to the pool           -> buy / watch
+  4. updates the BOOK (memory between runs)       -> buy / hold / sell + history
+  5. writes the website data, serves it, opens the browser
 
-    python run.py --fresh        force a re-download even if the cache looks current
-    python run.py --offline      never download; fail if there is no cache
-    python run.py --market india just one market
-    python run.py --no-serve     produce files only, do not open a browser
-    python run.py --no-gate      skip the fundamental screen (faster)
-
-The refresh decision: prices are re-downloaded when there is no cache at all,
-or when the newest cached date is more than one weekend behind today. Otherwise
-the cache is reused, which makes re-runs instant.
+    python run.py --market india   one market
+    python run.py --fresh          force a full price re-download
+    python run.py --offline        never download; use what is cached
+    python run.py --no-serve       write files only
+    python run.py --check INFY.NS  show the statements and gate result for one company
 """
 
 from __future__ import annotations
@@ -26,61 +26,44 @@ import sys
 import threading
 import time
 import webbrowser
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
-from engine.cycle import run_theme, rank_members, build_basket
-from engine.gate import apply_gate
-from engine.signals import name_state, group_state
-from engine.technical import scan as technical_scan
-from engine.quality import evaluate as quality_evaluate, trend_health
-from engine.forward import fetch_forward
-from engine.ranking import _name_strength
-from fetch.prices import update_cache, load_ohlcv, coverage_report, DATA
-from report.dashboard import build_dashboard
-from report.snapshot import emit_snapshot
+from engine import book as bookmod
+from engine import fundamentals as fund
+from engine.cycle import breadth_oscillator, cycle_signals
+from engine.entry import entry_check
+from engine.forward import describe as fwd_describe
+from engine.forward import fetch_forward, forward_score
+from engine.ranking import classify_zone, score_sectors
+from engine.signals import group_state
+from fetch.prices import DATA, coverage_report, load_ohlcv, update_cache
+from report.snapshot import emit
 from themes import INDIA_THEMES, US_THEMES, all_tickers
 
 ROOT = Path(__file__).resolve().parent
-LEDGER = ROOT / "ledger"
-LEDGER.mkdir(exist_ok=True)
-
 BENCHMARK = {"india": "^NSEI", "us": "SPY"}
+BENCH_NAME = {"india": "Nifty 50", "us": "S&P 500"}
 
 CONFIG = {
-    "entry_zone": 25.0,
-    "exit_zone": 75.0,
-    "confirm_days": 3,
-    "ma_window": 200,
-    "smooth": 10,
-    "percentile_window": 750,
-    "n_tier1": 4,
-    "n_tier2": 4,
-    "tier1_weight": 0.70,
-    "stop_loss": 0.20,
-    "max_hold_days": 252,
-    "gate_pool": 20,
-    "quality_pool_per_sector": 12,     # candidates screened per sector
-    "require_forward_coverage": False, # True = only names with analyst coverage
     "stale_after_days": 4,
-    # How often the published site is expected to refresh. The page uses this
-    # to decide when data is stale, so a weekly site isn't flagged red every
-    # weekend. Keep it in step with the cron line in .github/workflows/update.yml.
+    # How often the published site refreshes. The page uses this to judge
+    # staleness. Keep in step with the cron line in .github/workflows/update.yml.
     "refresh_every_days": 7,
+    "max_weight": 0.10,          # largest suggested position, share of capital
+    "risk_per_position": 0.01,   # capital at risk if the stop is hit
 }
 
 
-# ---------------------------------------------------------------- refresh logic
-
 def needs_refresh(market: str, stale_days: int) -> tuple[bool, str]:
-    """Decide whether to download, and say why. Never silently re-fetch."""
     path = DATA / f"{market}_close.parquet"
     if not path.exists():
         return True, "no cache yet"
     try:
-        last = pd.read_parquet(path, columns=None).index[-1]
+        last = pd.read_parquet(path).index[-1]
     except Exception as e:
         return True, f"cache unreadable ({e})"
     age = (datetime.now() - last.to_pydatetime()).days
@@ -89,276 +72,304 @@ def needs_refresh(market: str, stale_days: int) -> tuple[bool, str]:
     return False, f"cache current through {last.date()}"
 
 
-# ---------------------------------------------------------------- one market
-
-def process_market(market: str, args) -> dict | None:
-    themes = INDIA_THEMES if market == "india" else US_THEMES
-    tickers = all_tickers(themes)
+def load_prices(market, tickers, args):
     bench = BENCHMARK[market]
-
-    print(f"\n{'=' * 62}\n{market.upper()}  |  {len(themes)} themes, {len(tickers)} tickers\n{'=' * 62}")
-
-    # ---- 1. prices
     refresh, why = needs_refresh(market, CONFIG["stale_after_days"])
     if args.fresh:
         refresh, why = True, "--fresh requested"
     if args.offline:
         if refresh and "no cache" in why:
-            print(f"  [1/8] offline mode and {why} -- cannot continue for {market}")
+            print(f"  [1/5] offline and {why}: cannot continue for {market}")
             return None
-        refresh, why = False, why + " (offline mode)"
-
+        refresh = False
     if refresh:
-        print(f"  [1/8] Downloading prices: {why}")
-        print("        first run takes 3-5 minutes; later runs are incremental")
+        print(f"  [1/5] Prices: downloading ({why})")
         try:
-            ohlcv = update_cache(market, tickers + [bench], start=args.start)
+            return update_cache(market, tickers + [bench], start=args.start,
+                                incremental=not args.fresh)
         except Exception as e:
             print(f"        download failed: {e}")
-            try:
-                ohlcv = load_ohlcv(market)
-                print("        falling back to the existing cache")
-            except FileNotFoundError:
-                print(f"        no cache to fall back on -- skipping {market}")
-                return None
     else:
-        print(f"  [1/8] Using cache: {why}")
-        try:
-            ohlcv = load_ohlcv(market)
-        except FileNotFoundError:
-            print(f"        no cache found -- skipping {market}")
-            return None
+        print(f"  [1/5] Prices: {why}")
+    try:
+        return load_ohlcv(market)
+    except FileNotFoundError:
+        print(f"        no price cache: skipping {market}")
+        return None
 
-    prices = ohlcv["Close"]
-    benchmark = prices[bench].dropna() if bench in prices.columns else None
-    if benchmark is None:
-        print(f"        WARNING: benchmark {bench} missing; relative strength unavailable")
 
-    warnings_out = []
-    cov = coverage_report(prices)
-    bad = cov[~cov["usable"]]
-    if len(bad):
-        msg = f"{len(bad)} tickers lack history: " + ", ".join(bad['ticker'].tolist()[:8])
-        print(f"        {msg}")
-        warnings_out.append(msg)
-    stale = cov[(cov["stale_days"].fillna(0) > 10) & cov["usable"]]
-    if len(stale):
-        msg = f"{len(stale)} tickers stale >10d: " + ", ".join(stale['ticker'].tolist()[:8])
-        print(f"        {msg}")
-        warnings_out.append(msg)
+def market_regime(bench: pd.Series | None, name: str) -> dict:
+    """New buys are only allowed while the index is above its 200-day average.
+    Buying good companies into a falling market is the commonest way a quality
+    list still loses money."""
+    if bench is None or len(bench.dropna()) < 210:
+        return {"ok": True, "label": "unknown", "detail": f"{name} data unavailable; not applied"}
+    s = bench.dropna()
+    px, ma = float(s.iloc[-1]), float(s.rolling(200).mean().iloc[-1])
+    d = px / ma - 1.0
+    ok = px > ma
+    return {"ok": ok, "label": "healthy" if ok else "weak", "dist_200d": round(d, 4),
+            "detail": (f"{name} is {abs(d):.1%} {'above' if ok else 'below'} its 200-day average. "
+                       + ("New buys are allowed." if ok else
+                          "No new buys until it recovers. Existing holds keep their own stops."))}
 
-    # ---- 2. cycle engine
-    print("  [2/8] Cycle engine")
-    results = {}
+
+def sector_table(themes: dict, prices: pd.DataFrame, bench) -> tuple[pd.DataFrame, dict]:
+    inp = {}
     for name, members in themes.items():
         cols = [t for t in members if t in prices.columns]
         px = prices[cols].dropna(how="all")
         px = px.loc[:, px.notna().sum() >= 500]
         if px.shape[1] < 8:
-            print(f"        {name:24s} skipped ({px.shape[1]} usable names)")
             continue
-        res = run_theme(
-            px, name,
-            osc_kwargs={k: CONFIG[k] for k in ("ma_window", "smooth", "percentile_window")},
-            signal_kwargs={k: CONFIG[k] for k in ("entry_zone", "exit_zone", "confirm_days")},
-            basket_kwargs={k: CONFIG[k] for k in ("n_tier1", "n_tier2", "tier1_weight")},
-            stop_loss=CONFIG["stop_loss"], max_hold_days=CONFIG["max_hold_days"],
-        )
-        o = res["oscillator"].dropna()
-        live = bool(res["cycles"]) and res["cycles"][-1]["exit_reason"] == "open"
-        print(f"        {name:24s} osc={o.iloc[-1]:5.1f}  {px.shape[1]:3d} names  "
-              f"{'IN CYCLE' if live else ''}")
-        results[name] = {"res": res, "px": px, "live": live}
+        osc = breadth_oscillator(px)
+        sig = cycle_signals(osc)
+        in_cycle = bool(len(sig)) and sig.iloc[-1]["signal"] == "ENTRY"
+        inp[name] = {"oscillator": osc, "in_cycle": in_cycle,
+                     "group": group_state(px, list(px.columns), benchmark=bench)}
+    ss = score_sectors(inp)
+    if ss.empty:
+        return ss, {}
+    z = ss.apply(classify_zone, axis=1)
+    ss["zone"], ss["reason"] = [a for a, _ in z], [b for _, b in z]
+    return ss, {n: ss.loc[n, "zone"] for n in ss.index}
 
-    if not results:
-        print("        no usable themes -- check your ticker list")
-        return None
 
-    # ---- 3. rank + gate
-    print("  [3/8] Ranking and screening")
-    payload = {}
-    for name, blob in results.items():
-        res, px = blob["res"], blob["px"]
-        basket, gate_df = None, None
-        if blob["live"]:
-            entry = res["cycles"][-1]["entry_date"]
-            ranked = rank_members(px, entry)
-            if args.no_gate:
-                basket = build_basket(ranked, n_tier1=CONFIG["n_tier1"],
-                                      n_tier2=CONFIG["n_tier2"],
-                                      tier1_weight=CONFIG["tier1_weight"])
-            else:
-                pool = ranked.head(CONFIG["gate_pool"]).index.tolist()
-                th = {"min_roce": 0.10, "min_market_cap": 2e9} if market == "us" else {}
-                gate_df = apply_gate(pool, thresholds=th, verbose=False)
-                n_ok = int(gate_df["passed"].sum())
-                print(f"        {name:24s} gate {n_ok}/{len(pool)} passed")
-                basket = build_basket(ranked, eligible=set(gate_df[gate_df["passed"]].index),
-                                      n_tier1=CONFIG["n_tier1"], n_tier2=CONFIG["n_tier2"],
-                                      tier1_weight=CONFIG["tier1_weight"])
-        payload[name] = {"result": res, "basket": basket, "gate": gate_df}
+def process_market(market: str, args) -> bool:
+    themes = INDIA_THEMES if market == "india" else US_THEMES
+    tickers = all_tickers(themes)
+    theme_of = {}
+    for name, members in themes.items():
+        for t in members:
+            theme_of.setdefault(t, name)
 
-    # ---- 4. technical state
-    print("  [4/8] Technical state")
-    nstates, gstates = {}, {}
-    for name, blob in results.items():
-        cols = list(blob["px"].columns)
-        sub = lambda f: (ohlcv[f].reindex(columns=cols) if f in ohlcv else None)
-        try:
-            nstates[name] = name_state(blob["px"], high=sub("High"), low=sub("Low"),
-                                       volume=sub("Volume"), benchmark=benchmark)
-        except ValueError as e:
-            print(f"        {name}: {e}")
+    print(f"\n{'=' * 64}\n{market.upper()}  |  {len(tickers)} companies in {len(themes)} sectors\n{'=' * 64}")
+    ohlcv = load_prices(market, tickers, args)
+    if ohlcv is None:
+        return False
+    if args.as_of:                               # testing aid: replay an earlier date
+        ohlcv = {k: v.loc[:args.as_of] for k, v in ohlcv.items()}
+    prices = ohlcv["Close"]
+    as_of = prices.index[-1].strftime("%Y-%m-%d")
+    bench = prices[BENCHMARK[market]] if BENCHMARK[market] in prices.columns else None
+
+    warnings = []
+    cov = coverage_report(prices[[c for c in prices.columns if c in theme_of]])
+    bad = cov[~cov["usable"]]
+    if len(bad):
+        warnings.append(f"{len(bad)} companies have too little price history and are skipped: "
+                        + ", ".join(bad["ticker"].tolist()[:10]))
+        print(f"        {warnings[-1]}")
+
+    regime = market_regime(bench, BENCH_NAME[market])
+    ss, zone_of = sector_table(themes, prices, bench)
+    print(f"        market: {regime['label']}  |  sectors scored: {len(ss)}")
+
+    # ---- financial gate -> pool
+    print("  [2/5] Financial gate")
+    recs, w = fund.load_all(market, tickers, offline=args.offline)
+    warnings += w
+    fa = {t: fund.evaluate(recs.get(t), market, theme_of.get(t)) for t in tickers}
+    pool = [t for t in tickers if fa[t]["passed"]]
+    judged = sum(1 for t in tickers if fa[t]["kind"] is not None)
+    print(f"        {len(pool)} of {len(tickers)} pass  ({judged} had usable statements)")
+    if judged < len(tickers) * 0.5:
+        warnings.append(f"Usable financial statements for only {judged} of {len(tickers)} "
+                        "companies. The pool is smaller than it should be.")
+
+    # ---- entry gate
+    print("  [3/5] Entry gate")
+    need = set(pool) | set(bookmod.load(market)["open"].keys())
+    ent = {}
+    for t in need:
+        if t not in prices.columns:
             continue
-        gstates[name] = group_state(blob["px"], cols, benchmark=benchmark)
+        col = lambda f: (ohlcv[f][t] if f in ohlcv and t in ohlcv[f].columns else None)
+        ent[t] = entry_check(prices[t], col("High"), col("Low"), col("Volume"))
 
-    # ---- 4b. technical setups across every ticker in every theme
-    print("  [5/8] Technical setups")
-    theme_map, rs_map = {}, {}
-    for name, ns in nstates.items():
-        for tk in ns.index:
-            theme_map.setdefault(tk, name)
-            v = ns.loc[tk].get("rs_1m")
-            if v is not None and not pd.isna(v):
-                rs_map[tk] = float(v)
-    tech = technical_scan(
-        prices, sorted(theme_map.keys()),
-        high=ohlcv.get("High"), low=ohlcv.get("Low"), volume=ohlcv.get("Volume"),
-        rs_map=rs_map, theme_map=theme_map,
-    )
-    if len(tech):
-        counts = tech["signal"].value_counts().to_dict()
-        print(f"        {len(tech)} setups from {len(theme_map)} names: {counts}")
-    else:
-        print(f"        no setups met the quality floor today")
+    fwd = {}
+    for t in pool:
+        f = fetch_forward(t, price=ent.get(t, {}).get("price"), cache_only=args.offline)
+        fs = forward_score(f) if f.get("ok") else {"fwd_score": None, "fwd_reject": None,
+                                                   "coverage": "none"}
+        fwd[t] = {**fs, "summary": fwd_describe(f) if f.get("ok") else "no analyst coverage"}
 
-    # ---- 5b. quality screen: every name that could be recommended is checked
-    # for trend health, fundamentals and forward expectations. Anything not
-    # screened is ineligible -- "not checked" is never treated as a pass.
-    print("  [6/8] Quality screen")
-    pool: set[str] = set()
-    n_trend_ok = 0
-    for name, ns in nstates.items():
-        ok = [tk for tk in ns.index
-              if tk in prices.columns and trend_health(prices[tk])["ok"]]
-        n_trend_ok += len(ok)
-        if not ok:
+    r6 = pd.Series({t: e.get("ret_6m") for t, e in ent.items() if e.get("ret_6m") is not None})
+    rs_pct = (r6.rank(pct=True) * 100).to_dict() if len(r6) else {}
+
+    rows = {}
+    for t in tickers:
+        a, e = fa[t], ent.get(t)
+        theme = theme_of.get(t)
+        zone = zone_of.get(theme)
+        # No statements, too few years, or broken numbers: not judged. That keeps
+        # a company out of the pool, but it must never count as "failed", or a
+        # data glitch would fire a sell.
+        unknown = a["kind"] is None
+        blocks, review = [], []
+        if zone == "avoid":
+            blocks.append("its sector is in the avoid zone")
+        f = fwd.get(t) or {}
+        if f.get("fwd_reject"):
+            blocks.append("analysts: " + f["fwd_reject"])
+            review.append("analysts: " + f["fwd_reject"])
+        sec_score = float(ss.loc[theme, "score"]) if theme in ss.index else 50.0
+        rank = None
+        if a["score"] is not None:
+            rank = round(0.45 * a["score"] + 0.25 * rs_pct.get(t, 50.0) + 0.15 * sec_score
+                         + 0.15 * (f.get("fwd_score") if f.get("fwd_score") is not None else 50.0), 1)
+        rows[t] = {"price": (e or {}).get("price"), "in_pool": a["passed"],
+                   "fund_reasons": None if unknown else a["reasons"],
+                   "entry": e, "blocks": blocks, "review": review, "theme": theme,
+                   "zone": zone, "rank": rank, "fwd": f}
+
+    # ---- book
+    print("  [4/5] Book")
+    book = bookmod.load(market)
+    first = book["started"] is None
+    actions = bookmod.update(book, as_of, rows, regime["ok"])
+    bookmod.save(market, book)
+
+    def base(t):
+        a, r = fa[t], rows[t]
+        m = a["metrics"]
+        return {"ticker": t, "name": a.get("name"), "theme": r["theme"], "zone": r["zone"],
+                "quality": a["score"], "rank": r["rank"], "price": r["price"],
+                "rev_cagr": m.get("rev_cagr"), "ni_cagr": m.get("ni_cagr"),
+                "ret_cap": m.get("roce_avg", m.get("roe_avg")),
+                "fwd": r["fwd"].get("summary"), "fwd_score": r["fwd"].get("fwd_score"),
+                "coverage": r["fwd"].get("coverage")}
+
+    buy, hold = [], []
+    for t, act in actions.items():
+        pos = book["open"][t]
+        row = {**base(t), "signal_date": pos["date"], "entry": pos["entry"],
+               "ret": round(pos["last"] / pos["entry"] - 1, 4), "days": act["days"],
+               "stop": pos["stop"], "stop_note": pos.get("stop_note"),
+               "setup": pos["setup"], "why": pos["why"], "review": act["review"],
+               "note": pos.get("note")}
+        if act["action"] == "BUY":
+            risk = max(act["risk_for_buyer"], 0.03)
+            if act["fresh_today"] and pos["date"] != as_of:
+                e = ent.get(t) or {}
+                row.update(setup=e.get("setup", row["setup"]), why=e.get("why", row["why"]),
+                           again=True)
+            row.update(buy_max=act["buy_max"], buy_stop=act["stop_for_buyer"], risk_pct=risk,
+                       weight=round(min(CONFIG["risk_per_position"] / risk, CONFIG["max_weight"]), 4),
+                       new=(pos["date"] == as_of), fresh_today=act["fresh_today"])
+            buy.append(row)
+        else:
+            row["no_add"] = act["no_add"]
+            hold.append(row)
+    buy.sort(key=lambda x: -(x["rank"] or 0))
+    hold.sort(key=lambda x: x["signal_date"])
+
+    watch, not_ready = [], []
+    for t in pool:
+        if t in book["open"]:
             continue
-        strength = _name_strength(ns.loc[ok])
-        if strength is None:
+        e, r = ent.get(t) or {"state": "not_ready", "why": "no price data"}, rows[t]
+        if e["state"] == "not_ready":
+            not_ready.append({**base(t), "why": e.get("why")})
             continue
-        pool.update(strength.sort_values(ascending=False)
-                    .head(CONFIG["quality_pool_per_sector"]).index)
-    if len(tech):
-        pool.update(tech.index)
-    pool = sorted(pool)
-    print(f"        {n_trend_ok} of {len(theme_map)} names are not falling; "
-          f"screening {len(pool)} candidates")
+        stops = list(r["blocks"]) + ([] if regime["ok"] else ["the market is weak"])
+        if e["state"] == "buy":                      # gate passes, something blocks it
+            why = "; ".join(stops) if stops else "sold recently; waiting six weeks"
+            watch.append({**base(t), "why": why, "wait_for": "that to clear",
+                          "ready": True, "alert": None})
+        else:
+            watch.append({**base(t), "why": e["why"], "wait_for": e["wait_for"],
+                          "alert": e.get("alert"), "alert_dir": e.get("alert_dir"),
+                          "blocked": "; ".join(stops) or None})
+    watch.sort(key=lambda x: -(x["rank"] or 0))
+    not_ready.sort(key=lambda x: -(x["quality"] or 0))
 
-    fund_df = forward_map = None
-    if not args.no_gate:
-        th = {"min_roce": 0.10, "min_market_cap": 2e9} if market == "us" else {}
-        fund_df = apply_gate(pool, thresholds=th, verbose=False)
-        forward_map = {}
-        for i, tk in enumerate(pool, 1):
-            px = float(prices[tk].dropna().iloc[-1]) if tk in prices.columns else None
-            forward_map[tk] = fetch_forward(tk, price=px)
-            if i % 25 == 0:
-                print(f"        forward estimates {i}/{len(pool)}")
-        covered = sum(1 for f in forward_map.values() if f.get("n_analysts"))
-        print(f"        fundamentals: {int(fund_df['passed'].sum())}/{len(fund_df)} pass; "
-              f"analyst coverage on {covered}/{len(pool)}")
-    else:
-        print("        --no-gate: screening on price structure only "
-              "(no fundamentals, no forward estimates)")
+    state_of = {**{t: "watch" for t in pool}, **{x["ticker"]: "not_ready" for x in not_ready},
+                **{x["ticker"]: "hold" for x in hold}, **{x["ticker"]: "buy" for x in buy}}
+    universe = []
+    for t in tickers:
+        a = fa[t]
+        universe.append({**base(t), "in_pool": a["passed"], "kind": a["kind"],
+                         "state": state_of.get(t, "out"), "reasons": a["reasons"],
+                         "years": a["years"], "as_of": a["as_of"], "stale": a["stale"],
+                         "checks": [[c["name"], fund._fmt(c["value"], c["fmt"]), c["ok"], c["need"]]
+                                    for c in a["checks"]]})
 
-    quality = quality_evaluate(
-        pool, prices, fundamentals=fund_df, forward=forward_map,
-        require_forward_coverage=CONFIG["require_forward_coverage"])
-    n_pass = int(quality["quality_passed"].sum()) if len(quality) else 0
-    print(f"        {n_pass}/{len(pool)} pass every quality check")
+    sectors = []
+    for name, r in ss.iterrows():
+        sectors.append({"theme": name, "rank": int(r["rank"]), "score": r["score"],
+                        "zone": r["zone"], "reason": r["reason"],
+                        "breadth_50d": r.get("breadth_50d"), "rs_1m": r.get("rs_1m"),
+                        "oscillator": r.get("oscillator"), "osc_slope": r.get("osc_slope"),
+                        "in_pool": sum(1 for t in pool if theme_of.get(t) == name)})
 
-    if len(tech) and len(quality):
-        before = len(tech)
-        keep = [tk for tk in tech.index
-                if tk in quality.index and bool(quality.loc[tk, "quality_passed"])]
-        tech = tech.loc[keep]
-        for col in ("fwd_score", "fwd_summary", "coverage", "drawdown_from_high"):
-            if col in quality.columns:
-                tech[col] = [quality.loc[tk, col] for tk in tech.index]
-        print(f"        technical setups: {len(tech)} of {before} survive the quality gate")
-
-    # ---- 5. ledger
-    print("  [7/8] Ledger")
-    stamp = datetime.now().strftime("%Y-%m-%d")
-    rec = {"date": stamp, "market": market, "config": CONFIG, "themes": {}}
-    for name, blob in payload.items():
-        b = blob["basket"]
-        rec["themes"][name] = {
-            "oscillator": float(blob["result"]["oscillator"].dropna().iloc[-1]),
-            "in_cycle": b is not None and not b.empty,
-            "basket": ([{"ticker": t, "rank": int(r["basket_rank"]), "tier": r["tier"],
-                         "weight": round(float(r["weight"]), 4)}
-                        for t, r in b.iterrows()] if b is not None and not b.empty else []),
-        }
-    rec["technical"] = ([{"ticker": tk, "signal": r["signal"], "quality": r["quality"],
-                          "entry": r["entry"], "stop": r["stop"], "target": r["target"],
-                          "reward_risk": r["reward_risk"]}
-                         for tk, r in tech.iterrows()] if len(tech) else [])
-    (LEDGER / f"{stamp}-{market}.json").write_text(json.dumps(rec, indent=1, default=str))
-
-    # ---- 6. outputs
-    print("  [8/8] Writing pages")
-    build_dashboard(payload, filename=f"dashboard-{market}-{stamp}.html",
-                    entry_zone=CONFIG["entry_zone"], exit_zone=CONFIG["exit_zone"])
-    emit_snapshot(market, payload, nstates, gstates, CONFIG,
-                  data_through=prices.index[-1], coverage_warnings=warnings_out,
-                  technical=tech, quality=quality,
-                  quality_mode="price structure only" if args.no_gate
-                  else "trend + fundamentals + forward estimates")
-    return {"market": market, "themes": len(payload)}
+    if first:
+        warnings.append("This is the book's first run. History starts today; there are no "
+                        "earlier signals to show yet.")
+    now = datetime.now(timezone.utc)
+    doc = {
+        "market": market, "data_through": as_of,
+        "generated_utc": now.strftime("%Y-%m-%d %H:%M UTC"),
+        "generated_iso": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "config": CONFIG, "warnings": warnings, "regime": regime,
+        "counts": {"universe": len(tickers), "judged": judged, "pool": len(pool),
+                   "buy": len(buy), "hold": len(hold), "watch": len(watch),
+                   "not_ready": len(not_ready)},
+        "buy": buy, "hold": hold, "watch": watch, "not_ready": not_ready,
+        "sold": book["closed"], "events": list(reversed(book["events"])),
+        "weeks": book["weeks"], "stats": bookmod.stats(book),
+        "sectors": sectors, "universe": universe,
+    }
+    print("  [5/5] Writing site data")
+    emit(market, doc)
+    return True
 
 
-# ---------------------------------------------------------------- summary
-
-def print_headline(markets: list[str]) -> None:
-    """Show the answer in the terminal too, so you see it before the browser opens."""
+def print_headline(markets):
     for m in markets:
         f = ROOT / "docs" / "data" / f"{m}.json"
         if not f.exists():
             continue
         d = json.loads(f.read_text())
-        print(f"\n  {m.upper()}  (data through {d['data_through']})")
-
-        for zone, label in (("leading", "LEADING"), ("building", "BUILDING"), ("avoid", "AVOID")):
-            names = d.get("zones", {}).get(zone, [])
-            if names:
-                print(f"    {label:9s} {', '.join(names)}")
-
-        picks = d.get("picks", [])
-        if picks:
-            print("    TOP PICKS")
-            for p in picks:
-                tech = f"  [{p['tech_signal']} {p['tech_rr']:.1f}R]" if p.get("tech_signal") else ""
-                print(f"      {p['pick_rank']}. {p['ticker']:16s} {p['theme'][:20]:20s} "
-                      f"score {p['pick_score']:5.1f}  {p.get('setup', '')}{tech}")
-
-        tech = d.get("technical", [])
-        if tech:
-            print(f"    TECHNICAL SETUPS ({len(tech)} total, best 5)")
-            for s in tech[:5]:
-                print(f"      {s['ticker']:16s} {s['signal']:9s} q{s['quality']:5.1f}  "
-                      f"entry {s['entry']:9.2f}  stop {s['stop']:9.2f}  "
-                      f"target {s['target']:9.2f}  risk {s['risk_pct'] * 100:4.1f}%  "
-                      f"{s['reward_risk']:.1f}R")
+        c = d["counts"]
+        print(f"\n  {m.upper()}  data through {d['data_through']}  |  market {d['regime']['label']}"
+              f"  |  pool {c['pool']} of {c['universe']}")
+        sold = [x for x in d["sold"] if x["exit_date"] == d["data_through"]]
+        for x in sold:
+            print(f"    SELL  {x['ticker']:14s} {x['ret'] * 100:+6.1f}%  {x['reason'][:60]}")
+        for x in d["buy"][:12]:
+            tag = "NEW " if x.get("new") else "    "
+            print(f"    BUY {tag}{x['ticker']:14s} up to {x['buy_max']:>10,.2f}  stop {x['buy_stop']:>10,.2f}"
+                  f"  risk {x['risk_pct'] * 100:4.1f}%  weight {x['weight'] * 100:4.1f}%")
+        if not d["buy"]:
+            print("    BUY   nothing this week")
+        print(f"    HOLD  {c['hold']} positions   WATCH {c['watch']} waiting for an entry")
 
 
-def serve(port: int, open_browser: bool) -> None:
+def check_one(ticker: str) -> None:
+    market = "india" if ticker.upper().endswith((".NS", ".BO")) else "us"
+    print(f"\n{ticker}  ({market} rules)\n")
+    try:
+        raw = fund.fetch_raw(ticker)
+    except Exception as e:
+        print(f"  Could not download statements: {e}")
+        return
+    raw["ok"] = True
+    print("  years:", ", ".join(raw["years"]), "| sector:", raw.get("sector"))
+    for k, v in raw["rows"].items():
+        print(f"  {k:11s}", ["-" if x is None else f"{x:,.0f}" for x in v])
+    a = fund.evaluate(raw, market)
+    print(f"\n  RESULT: {'PASSES' if a['passed'] else 'FAILS'} the financial gate"
+          f"   (quality score {a['score']})\n")
+    for c in a["checks"]:
+        mark = "  ?" if c["ok"] is None else (" ok" if c["ok"] else " NO")
+        print(f"  {mark}  {c['name']:48s} {fund._fmt(c['value'], c['fmt']):>16s}   need {c['need']}")
+
+
+def serve(port: int) -> None:
     import http.server
     import socketserver
     from functools import partial
-
-    docs = ROOT / "docs"
 
     class H(http.server.SimpleHTTPRequestHandler):
         def end_headers(self):
@@ -370,12 +381,11 @@ def serve(port: int, open_browser: bool) -> None:
 
     for p in range(port, port + 10):
         try:
-            with socketserver.TCPServer(("127.0.0.1", p), partial(H, directory=str(docs))) as s:
+            with socketserver.TCPServer(("127.0.0.1", p),
+                                        partial(H, directory=str(ROOT / "docs"))) as s:
                 url = f"http://localhost:{p}"
-                print(f"\n  Dashboard: {url}")
-                print("  Ctrl+C to stop.\n")
-                if open_browser:
-                    threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+                print(f"\n  Website: {url}   (Ctrl+C to stop)\n")
+                threading.Timer(1.0, lambda: webbrowser.open(url)).start()
                 s.serve_forever()
             return
         except OSError:
@@ -383,50 +393,46 @@ def serve(port: int, open_browser: bool) -> None:
         except KeyboardInterrupt:
             print("\nStopped.")
             return
-    print(f"  No free port between {port} and {port + 9}.")
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Run the whole pipeline and open the dashboard.")
+    ap = argparse.ArgumentParser(description="Refresh, screen, update the book, publish.")
     ap.add_argument("--market", choices=["india", "us", "both"], default="both")
-    ap.add_argument("--fresh", action="store_true", help="force re-download")
-    ap.add_argument("--offline", action="store_true", help="never download")
-    ap.add_argument("--no-gate", action="store_true", help="skip the fundamental screen")
-    ap.add_argument("--no-serve", action="store_true", help="write files only")
+    ap.add_argument("--fresh", action="store_true")
+    ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--no-serve", action="store_true")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--start", default="2015-01-01")
-    ap.add_argument("--max-age", type=int, default=None, metavar="DAYS",
-                    help="refresh when the cache is older than this many days "
-                         "(default 4; the scheduled job passes 1 for a daily site)")
+    ap.add_argument("--max-age", type=int, default=None, metavar="DAYS")
+    ap.add_argument("--check", metavar="TICKER", help="show one company's gate result")
+    ap.add_argument("--as-of", default=None, help=argparse.SUPPRESS)
     args = ap.parse_args()
 
+    if args.check:
+        check_one(args.check)
+        return
     if args.max_age is not None:
         CONFIG["stale_after_days"] = args.max_age
 
     markets = ["india", "us"] if args.market == "both" else [args.market]
-    t0 = time.time()
-    done = []
+    t0, done = time.time(), []
     for m in markets:
         try:
             if process_market(m, args):
                 done.append(m)
         except Exception as e:
-            print(f"\n  {m.upper()} failed: {type(e).__name__}: {e}")
             import traceback
-            traceback.print_exc(limit=3)
-
+            print(f"\n  {m.upper()} failed: {type(e).__name__}: {e}")
+            traceback.print_exc(limit=4)
     if not done:
         print("\nNothing was produced. Check the messages above.")
         sys.exit(1)
 
-    print(f"\n{'=' * 62}\nDone in {time.time() - t0:.0f}s — {', '.join(m.upper() for m in done)}")
+    print(f"\n{'=' * 64}\nDone in {time.time() - t0:.0f}s")
     print_headline(done)
-    print("\n  This is a screen for your own research, not advice.")
-
+    print("\n  A screen for your own research, not advice. Nothing is ordered or executed.")
     if not args.no_serve:
-        serve(args.port, open_browser=True)
-    else:
-        print(f"\n  Files written. View with: python run.py --offline\n")
+        serve(args.port)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 {
-  "name": "Macro cycle baskets",
-  "short_name": "Cycles",
+  "name": "Quality pool",
+  "short_name": "Pool",
   "description": "Sector rotation and stock screening, refreshed automatically",
   "start_url": "./index.html",
   "display": "standalone",

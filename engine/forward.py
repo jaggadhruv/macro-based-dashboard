@@ -156,13 +156,17 @@ def parse_forward(info: dict, eps_trend, eps_revisions, price: float | None) -> 
 
 # ---------------------------------------------------------------- fetch
 
-def fetch_forward(ticker: str, price: float | None = None, refresh_days: int = 7) -> dict:
+def fetch_forward(ticker: str, price: float | None = None, refresh_days: int = 7,
+                  cache_only: bool = False) -> dict:
     path = CACHE / f"{ticker.replace('.', '_').replace('^', '_')}.json"
-    if path.exists() and (time.time() - path.stat().st_mtime) / 86400 < refresh_days:
+    fresh = path.exists() and (time.time() - path.stat().st_mtime) / 86400 < refresh_days
+    if path.exists() and (fresh or cache_only):
         try:
             return json.loads(path.read_text())
         except Exception:
             pass
+    if cache_only:
+        return {"ticker": ticker, "ok": False}
 
     rec = {"ticker": ticker, "fetched": time.strftime("%Y-%m-%d"), "ok": False}
     try:

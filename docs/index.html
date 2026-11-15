@@ -6,329 +6,274 @@
 <meta name="theme-color" content="#EFF1EC" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121714" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Cycles">
+<meta name="apple-mobile-web-app-title" content="Quality pool">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
-<title>Sector overview</title>
 <link rel="stylesheet" href="style.css">
+<title>This month's plan</title>
 </head>
 <body>
 <div class="wrap">
 
 <nav>
-  <a href="index.html" class="active">Overview</a>
-  <a href="themes.html">Theme detail</a>
+  <a href="index.html" class="active">Plan</a>
+  <a href="pool.html">Quality pool</a>
+  <a href="history.html">History</a>
 </nav>
 
 <header>
-  <h1>Sector overview</h1>
+  <h1>What to do now</h1>
   <div class="sub" id="stamp">Loading…</div>
 </header>
 
 <div id="market-chips" class="chips"></div>
 <div id="warnings"></div>
+<div id="regime"></div>
 
-<div id="qbar"></div>
-<div id="picks-wrap"></div>
-<div id="zones"></div>
-
-<div class="card" id="tech-card">
-  <h2>Technical buy setups</h2>
-  <p class="hint">Names whose chart structure, base, volatility and volume all agree, with a
-  defined entry, stop and target. Every setup must clear an eight-point trend filter, keep the
-  stop within 12% of entry, and offer at least 2:1 reward to risk — otherwise it is not listed.
-  <strong>Ordered by quality.</strong> Click a column to sort.</p>
-  <div id="tech-chips" class="chips" style="margin-bottom:12px"></div>
-  <div class="scroll"><table id="tech"></table></div>
-  <p class="hint" style="margin-top:13px"><strong>These are entry mechanics, not predictions.</strong>
-  A setup like this might work 40–50% of the time; it makes money only because the winners run
-  further than the losers, and that arithmetic collapses if the stop is not taken. On synthetic
-  data this filter fires on roughly a third of genuine base-and-uptrend charts, about 6% of pure
-  random walks and 1% of downtrends — patterns do appear in noise, so the sector zone above is the
-  filter that matters most.</p>
+<div class="controls">
+  <div>
+    <span class="lbl">Show what changed in the last</span>
+    <span id="window-chips" class="chips inline"></span>
+  </div>
+  <label class="cap">
+    <span class="lbl">Your capital for this market (stays on this device)</span>
+    <span class="capin"><span id="cur"></span><input id="capital" type="number" min="0" step="1000" inputmode="numeric" placeholder="optional"></span>
+  </label>
 </div>
 
-<div class="card" id="league-card">
-  <h2>All sectors, ranked</h2>
-  <p class="hint">Score is a percentile blend within this market: relative strength (1M and
-  3M), breadth, long-term trend, and the direction the cycle oscillator is moving. A score
-  of 80 means stronger than 80% of these sectors today — not an absolute judgement.
-  Click a column to sort.</p>
-  <div class="scroll"><table id="league"></table></div>
-</div>
+<div id="summary-line" class="sumline"></div>
+<div id="sell"></div>
+<div id="buy"></div>
+<div id="hold"></div>
+<div id="watch"></div>
+<div id="score"></div>
 
-<footer id="foot">
-  Sectors are scored against each other, so the ranking is always relative — in a weak
-  market something still ranks first. Read the zone and the breadth column, not only the rank.
+<footer>
+  <strong>How to read this page.</strong> Sell what the red block lists, if you own it. Buy from
+  the green block only up to the "buy up to" price, and place the stop the same day. Leave the
+  holds alone. Everything else is waiting. The book records signals at that day's closing
+  price, ignores costs and tax, and is a paper record, not your account. A screen for your own
+  research, not advice. Nothing here is ordered or executed.
 </footer>
 
 </div>
 <script src="app.js"></script>
 <script>
-const ZONE_META = {
-  leading:  { cls: 'zone-lead',    title: 'Leading',
-              what: 'Either a cycle entry has triggered, or the sector ranks near the top with breadth and trend confirming. These are where money is already rotating.' },
-  building: { cls: 'zone-build',   title: 'Building momentum',
-              what: 'No entry signal yet, but the cycle oscillator is climbing and the group is repairing. This is a watchlist: the next entries usually come from here.' },
-  neutral:  { cls: 'zone-neutral', title: 'No clear signal',
-              what: 'Neither improving nor deteriorating enough to act on.' },
-  avoid:    { cls: 'zone-avoid',   title: 'Avoid',
-              what: 'Bottom-ranked on strength and breadth, with the trend still falling. Momentum screens keep surfacing names from here — that is the trap.' },
-};
+let windowDays = 35;
+let D = null;
 
-function pickCard(p) {
-  const w = Math.max(0, Math.min(100, p.pick_score));
-  return `<div class="pick">
-    <div class="r">PICK ${p.pick_rank}${p.in_cycle_theme ? ' · IN CYCLE' : ''}</div>
-    <div class="tk">${p.ticker}</div>
-    <div class="th">${p.theme} · sector #${p.sector_rank}</div>
-    <div class="bar"><i style="width:${w}%"></i></div>
-    <dl>
-      <dt>Score</dt><dd><strong>${num(p.pick_score, 1)}</strong></dd>
-      <dt>RS 1M</dt><dd class="${cls(p.rs_1m)}">${sgn(p.rs_1m)}</dd>
-      <dt>3M</dt><dd class="${cls(p.ret_3m)}">${sgn(p.ret_3m)}</dd>
-      <dt>Ext</dt><dd>${num(p.atr_extension, 1)} ATR</dd>
-      <dt>State</dt><dd><span class="tag s-${p.setup}">${p.setup ?? '—'}</span></dd>
-      ${p.revenue_growth != null ? `<dt>Rev gr</dt><dd class="${cls(p.revenue_growth)}">${sgn(p.revenue_growth)}</dd>` : ''}
-      ${p.roce != null ? `<dt>ROCE</dt><dd>${pct(p.roce)}</dd>` : ''}
-      <dt>Forward</dt><dd>${p.fwd_score != null
-        ? `<span class="fscore">${num(p.fwd_score, 0)}</span>` : '<span class="muted">—</span>'}
-        <span class="cov cov-${p.coverage || 'none'}">${p.coverage || 'none'}</span></dd>
-      ${p.drawdown_from_high != null ? `<dt>From high</dt><dd>${sgn(p.drawdown_from_high)}</dd>` : ''}
-    </dl>
-    <div class="fwd">${p.fwd_summary || 'no analyst coverage'}</div>
-    ${p.tech_signal ? `<div class="trade" style="margin-top:10px;padding-top:9px;border-top:1px solid var(--rule)">
-      <span class="sig-${p.tech_signal}"><b>${p.tech_signal}</b></span> ·
-      stop <span class="st">${num(p.tech_stop)}</span> ·
-      target <span class="tg">${num(p.tech_target)}</span> ·
-      <b>${num(p.tech_rr, 1)}R</b></div>` : ''}
-    </div>`;
+function cutoff() {
+  if (windowDays === 'visit') return store.get('prev-visit-' + market, null);
+  const t = new Date(D.data_through + 'T00:00:00Z').getTime() - windowDays * 86400000;
+  return new Date(t).toISOString().slice(0, 10);
 }
 
-// The best names inside one sector, rendered under that sector's own row.
-function sectorPickTable(s) {
-  const picks = s.picks || [];
-  if (!picks.length) {
-    return `<p class="picknote">No member is currently buyable: every name is either below a
-      falling 50-day, stretched past 3 ATR, or failed the screen.</p>`;
+function ownBtn(t, set) {
+  const on = set.has(t);
+  return `<button class="own ${on ? 'on' : ''}" data-own="${t}" aria-pressed="${on}"
+    title="Mark the ones you actually hold. Stays on this device.">${on ? '★ mine' : '☆ mine'}</button>`;
+}
+
+function renderSell(co, mine) {
+  const rows = D.sold.filter(x => !co || x.exit_date >= co);
+  const el = document.getElementById('sell');
+  if (!rows.length) {
+    el.innerHTML = `<div class="zone zone-neutral"><div class="head"><h2>Sell</h2>
+      <span class="n">nothing</span><span class="what">No exit rule fired in this period.</span></div></div>`;
+    return;
   }
-  const pool = s.pick_pool;
-  return `<div class="zpicks"><table>
-    <thead><tr><th>#</th><th>Ticker</th><th class="num">Score</th><th class="num">Close</th>
-      <th class="num">RS 1M</th><th class="num">3M</th><th class="num">Ext</th>
-      <th class="num">Fwd</th><th>State</th><th>Entry / stop / target</th></tr></thead><tbody>` +
-    picks.map(p => `<tr class="${p.tech_signal ? 'has-tech' : ''}">
-      <td>${p.sector_pick_rank}</td>
-      <td class="${p.sector_pick_rank === 1 ? 'lead-cell' : ''}">${p.ticker}${
-        p.in_basket ? ' <span class="tag s-pullback">held</span>' : ''}</td>
-      <td class="num"><strong>${num(p.pick_score, 0)}</strong></td>
-      <td class="num">${num(p.close)}</td>
-      <td class="num ${cls(p.rs_1m)}">${sgn(p.rs_1m)}</td>
-      <td class="num ${cls(p.ret_3m)}">${sgn(p.ret_3m)}</td>
-      <td class="num">${num(p.atr_extension, 1)}</td>
-      <td class="num" title="${(p.fwd_summary || 'no analyst coverage').replace(/"/g, '')}">${
-        p.fwd_score != null ? `<span class="fscore">${num(p.fwd_score, 0)}</span>` : '<span class="muted">—</span>'}</td>
-      <td><span class="tag s-${p.setup}">${p.setup ?? '—'}</span></td>
-      <td class="trade">${p.tech_signal
-        ? `<span class="sig-${p.tech_signal}"><b>${p.tech_signal}</b></span>
-           ${num(p.tech_entry)} / <span class="st">${num(p.tech_stop)}</span>
-           / <span class="tg">${num(p.tech_target)}</span> <b>${num(p.tech_rr, 1)}R</b>`
-        : '<span class="muted">no technical entry yet</span>'}</td>
-    </tr>`).join('') + `</tbody></table>
-    ${pool ? `<p class="picknote">Top ${picks.length} of ${pool.candidates} members;
-      ${pool.excluded} excluded as not buyable today. Rows shaded green also have a
-      technical entry with a defined stop.</p>` : ''}</div>`;
+  el.innerHTML = `<div class="zone zone-avoid"><div class="head"><h2>Sell</h2>
+    <span class="n">${rows.length} exit${rows.length > 1 ? 's' : ''} in this period</span>
+    <span class="what">An exit rule fired. If you own it, sell it. The rule already decided; waiting
+    for it to come back is how small losses become large ones.</span></div>
+    <div class="body"><div class="scroll"><table><thead><tr><th>Company</th><th>Sold on</th>
+    <th>Why</th><th class="num">Bought</th><th class="num">Entry</th><th class="num">Exit</th>
+    <th class="num">Result</th><th class="num">Held</th></tr></thead><tbody>` +
+    rows.map(x => `<tr class="${mine.has(x.ticker) ? 'mine' : ''}">
+      <td><strong>${short(x.ticker)}</strong>${mine.has(x.ticker) ? ' <span class="tag s-broken">you own this</span>' : ''}
+        <div class="sm muted">${esc(x.theme)}</div></td>
+      <td>${dfmt(x.exit_date)}</td><td class="wrapcell">${esc(x.reason)}</td>
+      <td class="num">${dfmt(x.date)}</td><td class="num">${money(x.entry)}</td>
+      <td class="num">${money(x.exit)}</td>
+      <td class="num ${cls(x.ret)}"><strong>${sgn(x.ret)}</strong></td>
+      <td class="num">${x.days}d</td></tr>`).join('') + `</tbody></table></div></div></div>`;
 }
 
-function zoneBlock(zone, sectors) {
-  const rows = sectors.filter(s => s.zone === zone);
-  if (!rows.length) return '';
-  const m = ZONE_META[zone];
-  // Leading sectors open by default -- they are where the buying happens.
-  // Avoid sectors never show a buy list at all; that would contradict the label.
-  const openByDefault = zone === 'leading';
-  const showPicks = zone !== 'avoid';
+function renderBuy(co, mine) {
+  const el = document.getElementById('buy');
+  const cap = parseFloat(document.getElementById('capital').value) || 0;
+  if (!D.regime.ok && !D.buy.length) {
+    el.innerHTML = `<div class="zone zone-neutral"><div class="head"><h2>Buy</h2><span class="n">nothing</span>
+      <span class="what">The market is below its 200-day average, so no new buys are opened.
+      Doing nothing is the instruction.</span></div></div>`;
+    return;
+  }
+  if (!D.buy.length) {
+    el.innerHTML = `<div class="zone zone-neutral"><div class="head"><h2>Buy</h2><span class="n">nothing</span>
+      <span class="what">No pool company is in a buy zone today. ${D.counts.watch} are on the watch
+      list below with the price that would change that.</span></div></div>`;
+    return;
+  }
+  el.innerHTML = `<div class="zone zone-lead"><div class="head"><h2>Buy</h2>
+    <span class="n">${D.buy.length} in a buy zone</span>
+    <span class="what">Passed the financial gate and the entry gate, best first. Buy at or below
+    <strong>buy up to</strong>; above it, skip and wait. Fill your free slots from the top: aim for
+    10 to 15 positions in total and no more than 3 from one sector.</span></div>
+    <div class="body"><div class="scroll"><table><thead><tr><th>#</th><th>Company</th>
+    <th class="num">Price</th><th class="num">Buy up to</th><th class="num">Stop</th>
+    <th class="num">Risk</th><th class="num">Size</th>${cap ? '<th class="num">Amount</th><th class="num">Shares</th><th class="num">Loss if stopped</th>' : ''}
+    <th class="num">Quality</th><th>Signal</th><th></th></tr></thead><tbody>` +
+    D.buy.map((x, i) => {
+      const amt = cap * x.weight, qty = Math.floor(amt / x.price);
+      const isNew = !co || x.signal_date >= co;
+      const late = x.signal_date !== D.data_through && x.ret != null && Math.abs(x.ret) > 0.0005;
+      return `<tr class="${mine.has(x.ticker) ? 'mine' : ''}">
+      <td>${i + 1}</td>
+      <td><strong>${short(x.ticker)}</strong> ${isNew ? '<span class="tag s-pullback">new</span>' : ''}
+        <div class="sm muted">${esc(x.theme)} ${zoneTag(x.zone)}</div>
+        <div class="sm">${esc(x.why)}</div>
+        <div class="sm muted">Sales ${sgn(x.rev_cagr, 0)} a year, profit ${sgn(x.ni_cagr, 0)}, return on capital ${pct(x.ret_cap, 0)}${
+          x.fwd && x.coverage !== 'none' ? ' · ' + esc(x.fwd) : ''}</div>
+        ${(x.review || []).map(r => `<div class="sm neg">Check: ${esc(r)}</div>`).join('')}</td>
+      <td class="num">${money(x.price)}</td>
+      <td class="num pos"><strong>${money(x.buy_max)}</strong></td>
+      <td class="num neg">${money(x.buy_stop)}</td>
+      <td class="num">${pct(x.risk_pct)}</td>
+      <td class="num"><strong>${pct(x.weight, 0)}</strong></td>
+      ${cap ? `<td class="num">${money(amt, 0)}</td><td class="num"><strong>${qty}</strong></td>
+               <td class="num neg">${money(qty * x.price * x.risk_pct, 0)}</td>` : ''}
+      <td class="num">${num(x.quality, 0)}</td>
+      <td class="sm">${x.again ? 'Fresh entry today'
+            : late ? 'Still in its buy zone' : 'New today'}
+        <div class="muted">${x.signal_date === D.data_through ? '' : `in the book since ${dfmt(x.signal_date)}${late ? ', ' + sgn(x.ret) : ''}`}</div></td>
+      <td>${ownBtn(x.ticker, mine)}</td></tr>`;
+    }).join('') + `</tbody></table></div>
+    <p class="picknote"><strong>Size</strong> is the share of your capital that puts about 1% of it at
+    risk if the stop is hit, capped at 10% per position. ${cap ? '' : 'Enter your capital above to see amounts and share counts. '}
+    <strong>Stop</strong> starts 7% to 15% under the entry and moves up to your entry price once the
+    position is 15% ahead.</p></div></div>`;
+}
 
-  return `<div class="zone ${m.cls}">
-    <div class="head"><h2>${m.title}</h2><span class="n">${rows.length} sector${rows.length > 1 ? 's' : ''}</span>
-      <span class="what">${m.what}</span></div>
-    <div class="body">` +
-    rows.map((s, i) => `<div class="zsec">
-      <div class="zhead" data-sec="${zone}-${i}">
-        ${showPicks ? `<span class="caret">${openByDefault ? '▾' : '▸'}</span>` : '<span class="caret"></span>'}
-        <span class="nm">${s.theme}</span>
-        <span class="sc">${num(s.score, 0)}</span>
-        <span class="why">${s.reason}</span>
-        <span class="mets">
-          <span>RS 1M ${sgn(s.rs_1m)}</span>
-          <span>breadth ${s.breadth_50d == null ? '—' : s.breadth_50d + '%'}</span>
-          <span>osc ${s.oscillator ?? '—'}${s.osc_slope == null ? '' :
-            ` (${s.osc_slope >= 0 ? '+' : ''}${num(s.osc_slope, 0)}/mo)`}</span>
-          <a href="themes.html?m=${market}#${encodeURIComponent(s.theme)}">detail →</a>
-        </span>
-      </div>
-      ${showPicks
-        ? `<div id="sec-${zone}-${i}" ${openByDefault ? '' : 'hidden'}>
-             <p class="picknote" style="margin-top:10px">${
-               zone === 'leading' ? '<strong>Best names in this sector to buy.</strong>'
-               : zone === 'building' ? '<strong>Watchlist.</strong> The sector has not signalled yet — these are the names to be ready on, not to buy today.'
-               : '<strong>For reference.</strong> The sector shows no clear signal, so these carry no sector tailwind.'
-             }</p>${sectorPickTable(s)}`
-           + `</div>`
-        : `<p class="nobuy">No buy list shown. This sector is weak and still deteriorating —
-             its strongest-looking names are exactly the trap the red zone marks.</p>`}
-    </div>`).join('') + `</div></div>`;
+function renderHold(mine) {
+  const el = document.getElementById('hold');
+  if (!D.hold.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="zone zone-neutral"><div class="head"><h2>Hold</h2>
+    <span class="n">${D.hold.length} position${D.hold.length > 1 ? 's' : ''}</span>
+    <span class="what">Bought earlier, nothing has broken. Do nothing, and do not add: the price has
+    left the buy zone. The bar shows the 6 to 12 month window.</span></div>
+    <div class="body"><div class="scroll"><table id="hold-table"><thead><tr><th>Company</th>
+    <th>Bought</th><th class="num">Entry</th><th class="num">Now</th><th class="num">Result</th>
+    <th class="num">Stop</th><th data-nosort>Held</th><th>Note</th><th data-nosort></th></tr></thead><tbody>` +
+    D.hold.map(x => {
+      const w = Math.min(100, x.days / 365 * 100);
+      return `<tr class="${mine.has(x.ticker) ? 'mine' : ''}">
+      <td data-sort="${x.ticker}"><strong>${short(x.ticker)}</strong><div class="sm muted">${esc(x.theme)}</div></td>
+      <td data-sort="${x.signal_date}">${dfmt(x.signal_date)}</td>
+      <td class="num" data-sort="${x.entry}">${money(x.entry)}</td>
+      <td class="num" data-sort="${x.price}">${money(x.price)}</td>
+      <td class="num ${cls(x.ret)}" data-sort="${x.ret}"><strong>${sgn(x.ret)}</strong></td>
+      <td class="num" data-sort="${x.stop}">${money(x.stop)}${x.stop_note ? '<div class="sm muted">at entry</div>' : ''}</td>
+      <td data-nosort><div class="holdbar" title="${x.days} days held"><i style="width:${w}%"></i><span class="m6"></span></div>
+        <div class="sm muted">${x.days}d</div></td>
+      <td class="sm wrapcell">${(x.review || []).map(r => `<div class="neg">Check: ${esc(r)}</div>`).join('')}
+        ${x.note ? `<div class="neg">${esc(x.note)}</div>` : ''}<span class="muted">${esc(x.no_add || '')}</span></td>
+      <td data-nosort>${ownBtn(x.ticker, mine)}</td></tr>`;
+    }).join('') + `</tbody></table></div></div></div>`;
+  makeSortable(document.getElementById('hold-table'));
+}
+
+function renderWatch() {
+  const el = document.getElementById('watch');
+  const nr = D.not_ready || [];
+  if (!D.watch.length && !nr.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="zone zone-build"><div class="head"><h2>Watch</h2>
+    <span class="n">${D.watch.length} waiting for an entry</span>
+    <span class="what">In the quality pool, trend healthy, price not in a buy zone yet. The last column
+    is the level to set as a price alert with your broker.</span></div>
+    <div class="body">${D.watch.length ? `<div class="scroll"><table id="watch-table"><thead><tr><th>Company</th>
+    <th class="num">Quality</th><th class="num">Price</th><th>Why not yet</th><th>Becomes a buy on</th>
+    <th class="num">Alert at</th></tr></thead><tbody>` +
+    D.watch.map(x => `<tr>
+      <td data-sort="${x.ticker}"><strong>${short(x.ticker)}</strong><div class="sm muted">${esc(x.theme)} ${zoneTag(x.zone)}</div></td>
+      <td class="num" data-sort="${x.quality ?? ''}">${num(x.quality, 0)}</td>
+      <td class="num" data-sort="${x.price ?? ''}">${money(x.price)}</td>
+      <td class="sm wrapcell" data-sort="${esc(x.why)}">${esc(x.why)}${x.blocked ? `<div class="neg">also: ${esc(x.blocked)}</div>` : ''}</td>
+      <td class="sm wrapcell" data-sort="${esc(x.wait_for)}">${esc(x.wait_for)}</td>
+      <td class="num" data-sort="${x.alert ?? ''}">${x.alert ? `<strong>${money(x.alert)}</strong><div class="sm muted">${x.alert_dir === 'below' ? 'or lower' : 'or higher'}</div>` : '—'}</td>
+    </tr>`).join('') + `</tbody></table></div>` : ''}
+    ${nr.length ? `<details class="nr"><summary>${nr.length} more pool compan${nr.length > 1 ? 'ies are' : 'y is'} falling right now and not considered</summary>
+      <p class="sm">${nr.map(x => `<strong>${short(x.ticker)}</strong> <span class="muted">(${esc(x.why)})</span>`).join(' · ')}</p></details>` : ''}
+    </div></div>`;
+  const wt = document.getElementById('watch-table');
+  if (wt) makeSortable(wt);
+}
+
+function renderScore() {
+  const s = D.stats;
+  document.getElementById('score').innerHTML = `<div class="card"><h2>Track record of this book</h2>
+    <p class="hint">Every signal since ${dfmt(s.started)}, win or lose, at signal-day closing prices.
+    Paper results: no costs, no tax, and too few trades to prove anything for the first year or two.</p>
+    <div class="stats">
+      <div class="stat"><div class="k">Closed</div><div class="v">${s.closed}</div></div>
+      <div class="stat"><div class="k">Winners</div><div class="v">${s.win_rate == null ? '—' : pct(s.win_rate, 0)}</div></div>
+      <div class="stat"><div class="k">Average win</div><div class="v pos">${sgn(s.avg_win)}</div></div>
+      <div class="stat"><div class="k">Average loss</div><div class="v neg">${sgn(s.avg_loss)}</div></div>
+      <div class="stat"><div class="k">Average hold</div><div class="v">${s.avg_days == null ? '—' : s.avg_days + 'd'}</div></div>
+      <div class="stat"><div class="k">Open, average</div><div class="v ${cls(s.open_avg_ret)}">${sgn(s.open_avg_ret)}</div></div>
+    </div></div>`;
+}
+
+function paint() {
+  const mine = owned(), co = cutoff();
+  const ev = D.events.filter(e => !co || e.date >= co);
+  const n = k => ev.filter(e => e.type === k).length;
+  document.getElementById('summary-line').innerHTML = co
+    ? `Since <strong>${dfmt(co)}</strong>: <strong>${n('BUY')}</strong> bought, <strong>${n('SELL')}</strong> sold,
+       ${n('POOL_IN')} joined the pool, ${n('POOL_OUT')} left it.
+       <a href="history.html?m=${market}">Week by week →</a>`
+    : `This is your first visit on this device, so everything is shown.`;
+  renderSell(co, mine); renderBuy(co, mine); renderHold(mine); renderWatch(); renderScore();
+  document.querySelectorAll('[data-own]').forEach(b => b.onclick = () => { toggleOwned(b.dataset.own); paint(); });
 }
 
 async function render() {
-  const d = await loadMarket(market);
-  stamp(d);
-  const sectors = d.sectors || [];
+  D = await loadMarket(market);
+  stamp(D);
+  document.getElementById('cur').textContent = CUR();
+  const capEl = document.getElementById('capital');
+  capEl.value = store.get('capital-' + market, '') || '';
+  capEl.oninput = () => { store.set('capital-' + market, capEl.value); paint(); };
 
-  const full = (d.quality_mode || '').includes('fundamentals');
-  const sm = d.summary || {};
-  document.getElementById('qbar').innerHTML = `<div class="qbar">
-    <b>Every recommendation passed</b>
-    <span class="ok">✓ not falling</span>
-    <span class="${full ? 'ok' : 'off'}">✓ fundamentals</span>
-    <span class="${full ? 'ok' : 'off'}">✓ estimates not being cut</span>
-    <span class="muted">${sm.quality_passed ?? '—'} of ${sm.screened ?? '—'} screened names qualify${
-      full ? '' : ' · <strong>price-structure only this run</strong> (run without --no-gate for the full screen)'}</span>
-  </div>`;
+  const r = D.regime;
+  document.getElementById('regime').innerHTML = `<div class="qbar">
+    <b>Market</b><span class="${r.ok ? 'ok' : 'bad'}">${r.ok ? '● ' : '● '}${esc(r.label)}</span>
+    <span class="muted">${esc(r.detail)}</span></div>`;
 
-  const picks = d.picks || [];
-  document.getElementById('picks-wrap').innerHTML = picks.length ? `
-    <div class="card"><h2>Top ${picks.length} picks across all sectors</h2>
-      <p class="hint">35% sector strength, 32% the name's own strength inside its sector, 18%
-      forward expectations — analyst estimate revisions weighted most, price targets least.
-      Names with no analyst coverage are treated as average rather than rewarded or penalised.
-      Every name here passed the quality gate above. Capped at two per sector — five names
-      from one sector would be one bet, not five.</p>
-      <div class="picks">${picks.map(pickCard).join('')}</div>
-      <p class="hint" style="margin-top:14px">A ranking, not a portfolio. Five concentrated
-      positions carry real single-name risk; size accordingly and do your own work on each.</p>
-    </div>` : '';
+  // remember the previous visit before overwriting it
+  const prev = store.get('last-visit-' + market, null);
+  if (prev && prev !== D.data_through) store.set('prev-visit-' + market, prev);
+  store.set('last-visit-' + market, D.data_through);
+  const pv = store.get('prev-visit-' + market, null);
 
-  document.getElementById('zones').innerHTML =
-    ['leading', 'building', 'neutral', 'avoid'].map(z => zoneBlock(z, sectors)).join('')
-    || '<div class="card"><p class="hint">No sectors scored.</p></div>';
-
-  document.querySelectorAll('.zhead[data-sec]').forEach(h => h.onclick = e => {
-    if (e.target.tagName === 'A') return;          // let the detail link through
-    const panel = document.getElementById('sec-' + h.dataset.sec);
-    if (!panel) return;
-    panel.hidden = !panel.hidden;
-    const c = h.querySelector('.caret');
-    if (c) c.textContent = panel.hidden ? '▸' : '▾';
+  const opts = [[7, '7 days'], [35, '35 days'], [90, '90 days']];
+  if (pv) opts.push(['visit', `since my last visit (${dfmt(pv)})`]);
+  document.getElementById('window-chips').innerHTML = opts.map(([k, l]) =>
+    `<button class="chip" aria-pressed="${String(k) === String(windowDays)}" data-w="${k}">${l}</button>`).join('');
+  document.querySelectorAll('#window-chips .chip').forEach(b => b.onclick = () => {
+    windowDays = b.dataset.w === 'visit' ? 'visit' : +b.dataset.w;
+    document.querySelectorAll('#window-chips .chip').forEach(x =>
+      x.setAttribute('aria-pressed', x.dataset.w === b.dataset.w));
+    paint();
   });
-
-  // ---- technical setups
-  const tech = d.technical || [];
-  const TECH_HELP = {
-    breakout: 'Clears a genuine base on expanding volume. The most actionable, and the most likely to fail immediately if the market turns.',
-    pullback: 'An intact uptrend has come back to a rising average. Best risk, because the stop sits close beneath.',
-    squeeze: 'Volatility contracted near the highs. A watch, not a buy — direction is unresolved until it expands.',
-    reclaim: 'Back above the 50-day from below. Earliest in a turn and the least reliable of the four.',
-  };
-  let techFilter = 'all';
-  const techCounts = {};
-  tech.forEach(s => techCounts[s.signal] = (techCounts[s.signal] || 0) + 1);
-
-  function paintTech() {
-    const rows = tech.filter(s => techFilter === 'all' || s.signal === techFilter);
-    const el = document.getElementById('tech');
-    if (!rows.length) {
-      el.innerHTML = '<tbody><tr><td class="muted">No setups met the quality floor today. That is a normal outcome — most days there is nothing to do.</td></tr></tbody>';
-      return;
-    }
-    const maxRR = Math.max(...rows.map(s => s.reward_risk || 0), 1);
-    el.innerHTML = `<thead><tr><th>Ticker</th><th>Setup</th><th class="num">Quality</th>
-      <th>Sector</th><th class="num">Entry</th><th class="num">Stop</th><th class="num">Target</th>
-      <th class="num">Risk</th><th class="num">R:R</th><th data-nosort>Risk / reward</th>
-      <th class="num">Trend</th><th class="num">RS 1M</th></tr></thead><tbody>` +
-      rows.map(s => {
-        const rw = Math.min(100, (s.reward_risk / maxRR) * 78);
-        return `<tr>
-        <td data-sort="${s.ticker}"><strong>${s.ticker}</strong>
-          <div class="hint" style="font-size:11px;margin:2px 0 0">${s.reasons || ''}</div></td>
-        <td data-sort="${s.signal}"><span class="tag sig-${s.signal}">${s.signal}</span></td>
-        <td class="num" data-sort="${s.quality}"><span class="qbadge">${num(s.quality, 0)}</span></td>
-        <td class="muted" data-sort="${s.theme || ''}">${s.theme || '—'}</td>
-        <td class="num" data-sort="${s.entry}">${num(s.entry)}</td>
-        <td class="num neg" data-sort="${s.stop}">${num(s.stop)}</td>
-        <td class="num pos" data-sort="${s.target}">${num(s.target)}</td>
-        <td class="num" data-sort="${s.risk_pct}">${pct(s.risk_pct)}</td>
-        <td class="num" data-sort="${s.reward_risk}"><strong>${num(s.reward_risk, 1)}</strong></td>
-        <td data-nosort><span class="rrbar"><i class="risk" style="width:${(78 / (s.reward_risk || 1)).toFixed(0)}%"></i><i class="rew" style="width:${rw.toFixed(0)}%"></i></span></td>
-        <td class="num muted" data-sort="${s.trend_passed ?? ''}">${s.trend_checks || '—'}</td>
-        <td class="num ${cls(s.rs_1m)}" data-sort="${s.rs_1m ?? ''}">${sgn(s.rs_1m)}</td></tr>`;
-      }).join('') + '</tbody>';
-    makeSortable(el);
-  }
-
-  document.getElementById('tech-chips').innerHTML =
-    [['all', `All ${tech.length}`]].concat(
-      ['breakout', 'pullback', 'squeeze', 'reclaim']
-        .filter(k => techCounts[k])
-        .map(k => [k, `${k} ${techCounts[k]}`]))
-    .map(([k, l]) => `<button class="chip" aria-pressed="${k === 'all'}" data-t="${k}" ${
-      TECH_HELP[k] ? `title="${TECH_HELP[k]}"` : ''}>${l}</button>`).join('');
-  document.querySelectorAll('#tech-chips .chip').forEach(b => b.onclick = () => {
-    techFilter = b.dataset.t;
-    document.querySelectorAll('#tech-chips .chip').forEach(x =>
-      x.setAttribute('aria-pressed', x.dataset.t === techFilter));
-    paintTech();
-  });
-  paintTech();
-
-  const cols = [
-    ['rank', '#'], ['theme', 'Sector'], ['score', 'Score'], ['zone', 'Zone'],
-    ['rs_1m', 'RS 1M'], ['rs_3m', 'RS 3M'], ['breadth_50d', '&gt;50d'],
-    ['dist_50d', '50d'], ['dist_200d', '200d'],
-    ['oscillator', 'Osc'], ['osc_slope', 'Osc/mo'], ['members', 'Names'],
-  ];
-  const pctCols = new Set(['rs_1m', 'rs_3m', 'dist_50d', 'dist_200d']);
-  document.getElementById('league').innerHTML =
-    '<thead><tr>' + cols.map(([k, l], i) =>
-      `<th class="${i > 1 && k !== 'zone' ? 'num' : ''}">${l}</th>`).join('') +
-    '</tr></thead><tbody>' +
-    sectors.map(s => '<tr>' + cols.map(([k]) => {
-      const v = s[k];
-      if (k === 'rank') return `<td data-sort="${v}">${v}</td>`;
-      if (k === 'theme') return `<td data-sort="${v}"><a href="themes.html?m=${market}#${encodeURIComponent(v)}" style="color:inherit"><strong>${v}</strong></a></td>`;
-      if (k === 'zone') return `<td data-sort="${v}"><span class="tag ${
-        v === 'leading' ? 's-pullback' : v === 'building' ? 's-extended' :
-        v === 'avoid' ? 's-broken' : 's-neutral'}">${v}</span></td>`;
-      if (k === 'score') return `<td class="num" data-sort="${v ?? ''}"><strong>${num(v, 0)}</strong></td>`;
-      if (k === 'breadth_50d') return `<td class="num" data-sort="${v ?? ''}">${v == null ? '—' : v + '%'}</td>`;
-      if (k === 'members') return `<td class="num muted" data-sort="${v ?? ''}">${v ?? '—'}</td>`;
-      if (k === 'osc_slope') return `<td class="num ${cls(v)}" data-sort="${v ?? ''}">${v == null ? '—' : (v >= 0 ? '+' : '') + num(v, 0)}</td>`;
-      if (k === 'oscillator') return `<td class="num" data-sort="${v ?? ''}">${v ?? '—'}</td>`;
-      if (pctCols.has(k)) {
-        const rise = s['rising_' + k.replace('dist_', '')];
-        return `<td class="num ${cls(v)}" data-sort="${v ?? ''}">${sgn(v)}${
-          rise === undefined ? '' : ` <span class="muted">${arrow(rise)}</span>`}</td>`;
-      }
-      return `<td class="num" data-sort="${v ?? ''}">${num(v, 2)}</td>`;
-    }).join('') + '</tr>').join('') + '</tbody>';
-  makeSortable(document.getElementById('league'));
-
-  const s = d.summary;
-  document.getElementById('foot').innerHTML =
-    `${s.cycles_closed} cycles closed historically · hit rate ${s.hit_rate == null ? '—' : pct(s.hit_rate, 0)} ·
-     average cycle ${sgn(s.avg_cycle_return)} · worst drawdown ${pct(s.worst_drawdown)}.
-     Sectors are scored against each other, so something always ranks first even in a weak
-     market. Read the zone and breadth, not only the rank. Not investment advice.`;
+  paint();
 }
 
 marketChips(() => render().catch(showErr));
 function showErr(e) {
   document.getElementById('stamp').textContent = 'No data loaded';
-  document.getElementById('zones').innerHTML = failureHtml(e, market);
-  document.getElementById('picks-wrap').innerHTML = '';
-  document.getElementById('league-card').style.display = 'none';
-  document.getElementById('tech-card').style.display = 'none';
+  ['regime', 'sell', 'hold', 'watch', 'score', 'summary-line'].forEach(i => document.getElementById(i).innerHTML = '');
+  document.getElementById('buy').innerHTML = failureHtml(e, market);
 }
 render().catch(showErr);
 </script>

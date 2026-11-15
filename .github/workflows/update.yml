@@ -39,7 +39,7 @@ jobs:
     # republishes, which takes about a minute.
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     permissions:
       contents: write
     steps:
@@ -51,7 +51,7 @@ jobs:
       - name: Check repository layout
         run: |
           missing=""
-          for f in run.py requirements.txt themes.py docs/index.html engine fetch report; do
+          for f in run.py requirements.txt themes.py docs/index.html engine fetch report state; do
             [ -e "$f" ] || missing="$missing $f"
           done
           if [ -n "$missing" ]; then
@@ -120,20 +120,24 @@ jobs:
           import json, sys, glob, datetime
           files = glob.glob("docs/data/*.json")
           if not files:
-              print("::error::No snapshot files in docs/data/. Open the 'Refresh snapshots' step above to see why.")
+              print("::error::No site data in docs/data/. Open the 'Refresh snapshots' step above to see why.")
               sys.exit(1)
           ok = False
           for f in files:
               d = json.load(open(f))
+              c = d["counts"]
               age = (datetime.date.today() - datetime.date.fromisoformat(d["data_through"])).days
               print(f"{f}: data through {d['data_through']} ({age}d old), "
-                    f"{d['summary']['themes']} sectors, {len(d.get('picks', []))} picks")
+                    f"pool {c['pool']} of {c['universe']} ({c['judged']} judged), "
+                    f"buy {c['buy']}, hold {c['hold']}, watch {c['watch']}")
               if age > 10:
                   print(f"::warning::{f} data is {age} days old")
-              if d["summary"]["themes"] > 0:
+              if c["judged"] < c["universe"] * 0.5:
+                  print(f"::warning::{f}: statements for only {c['judged']} of {c['universe']} companies")
+              if c["universe"] > 0:
                   ok = True
           if not ok:
-              print("::error::Snapshots exist but contain no sectors")
+              print("::error::Site data exists but is empty")
               sys.exit(1)
           PY
 
@@ -141,7 +145,7 @@ jobs:
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs ledger
+          git add docs state
           if git diff --staged --quiet; then
             echo "Nothing changed."
           else

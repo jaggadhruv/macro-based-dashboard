@@ -23,9 +23,8 @@ Free GitHub Pages needs a **public repository**.
 target levels, oscillator readings, cycle history.
 **Never published:** rupee or dollar amounts, how much capital you deploy, broker details.
 
-The project ships a gitignored `ledger/private/` for anything with real amounts. The
-default `ledger/` files hold percentages only. You don't have to share the link with
-anyone — the discipline works with an audience of one.
+The site never contains amounts. Your capital figure and the "mine" marks live only in
+your own browser. You don't have to share the link with anyone.
 
 ---
 
@@ -86,7 +85,7 @@ python run.py
 Fix any ticker warnings in `themes.py`, re-run until clean, then:
 
 ```bash
-git add docs ledger
+git add docs state
 git commit -m "First snapshot"
 git push
 ```
@@ -105,9 +104,13 @@ Without this the job runs but can't push its results, and every run fails at the
 Test it by hand — don't wait for Saturday: **Actions** tab → **Update and publish** →
 **Run workflow** → `both`.
 
-You'll see two jobs. **update** takes 8–15 minutes the first time (ten years of prices,
-plus fundamentals and analyst data for every candidate). **deploy** then takes about a
-minute, and its box shows your site's URL when it finishes.
+You'll see two jobs. **update** takes 30 to 60 minutes the first time: ten years of prices,
+then three to four years of statements for every company (about 470). Later weeks take a few
+minutes, because statements are only re-read every six weeks or so. **deploy** then takes
+about a minute, and its box shows your site's URL when it finishes.
+
+If the data source cuts the first run short, the run still succeeds with a smaller pool and
+says so on the page; the remaining companies are picked up the following week.
 
 **If the whole run finishes in under 3 minutes, something failed early.** A real refresh
 can't be that fast. Click into the run and find the red step.
@@ -193,7 +196,7 @@ The last 20 lines say why.
 **Yahoo blocking GitHub** is the most likely long-term failure. GitHub's runners are
 datacenter IPs, which Yahoo rate-limits. The workflow retries each market three times,
 90 seconds apart. If it keeps failing, run `python run.py --no-serve` locally, then
-`git add docs ledger`, commit and push — the deploy job publishes it within a minute.
+`git add docs state`, commit and push — the deploy job publishes it within a minute.
 
 ---
 
@@ -205,8 +208,7 @@ python run.py
 
 Serves at `http://localhost:8000` and opens your browser. **Don't double-click
 `docs/index.html`** — browsers block a `file://` page from reading local data, so every
-field comes up empty. A self-contained copy you *can* double-click is written to
-`data/reports/dashboard-<market>-<date>.html` on every run.
+field comes up empty.
 
 ---
 
@@ -215,7 +217,7 @@ field comes up empty. A self-contained copy you *can* double-click is written to
 1. **A URL.** Check your own system from your phone, anywhere.
 2. **It runs whether or not your laptop is on.**
 3. **An immutable, timestamped audit trail** kept by infrastructure you can't quietly edit
-   after the fact. `git log docs/data/india.json` becomes a complete record of every signal
-   you ever published. A ledger you *can* revise is not really a ledger.
-4. **Working in the open keeps you honest.** A dashboard showing its losing cycles in red,
+   after the fact. `git log state/book_india.json` becomes a complete record of every signal
+   you ever published. A record you *can* revise is not really a record.
+4. **Working in the open keeps you honest.** A page listing its losing trades in red,
    in public, is much harder to tell yourself stories about.

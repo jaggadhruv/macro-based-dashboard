@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#EFF1EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121714" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Quality pool">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<title>History</title>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <a href="index.html">Plan</a>
+  <a href="pool.html">Quality pool</a>
+  <a href="history.html" class="active">History</a>
+</nav>
+<header>
+  <h1>History</h1>
+  <div class="sub" id="stamp">Loading…</div>
+</header>
+<div id="market-chips" class="chips"></div>
+<div id="warnings"></div>
+
+<div class="card">
+  <h2>Week by week</h2>
+  <p class="hint">One row per run, newest first. If you skip a month, this is everything you missed.
+  <strong>Buy list</strong> is what the Plan page showed that week.</p>
+  <div class="scroll"><table id="weeks"></table></div>
+</div>
+
+<div class="card">
+  <h2>Closed positions</h2>
+  <p class="hint">Every position the book has closed, with the rule that closed it.</p>
+  <div class="scroll"><table id="closed"></table></div>
+</div>
+
+<div class="card">
+  <h2>Event log</h2>
+  <div id="ev-filter" class="chips"></div>
+  <div class="scroll"><table id="events"></table></div>
+</div>
+
+<footer>Signals are recorded at that day's closing price. Paper record, no costs or tax.
+Not investment advice.</footer>
+</div>
+<script src="app.js"></script>
+<script>
+let evf = 'trades', D = null;
+const LABEL = { BUY: ['bought', 's-pullback'], SELL: ['sold', 's-broken'], POOL_IN: ['joined pool', 's-extended'],
+                POOL_OUT: ['left pool', 's-neutral'], START: ['start', 's-neutral'] };
+const list = a => a && a.length ? a.map(short).join(', ') : '<span class="muted">—</span>';
+
+function paintEvents() {
+  const rows = D.events.filter(e => evf === 'all' ? true
+    : evf === 'trades' ? (e.type === 'BUY' || e.type === 'SELL') : e.type.startsWith('POOL')).slice(0, 400);
+  document.getElementById('events').innerHTML = `<thead><tr><th>Date</th><th>Event</th><th>Company</th>
+    <th class="num">Price</th><th class="num">Result</th><th>Detail</th></tr></thead><tbody>` +
+    (rows.length ? rows.map(e => `<tr><td data-sort="${e.date}">${dfmt(e.date)}</td>
+      <td data-sort="${e.type}"><span class="tag ${LABEL[e.type][1]}">${LABEL[e.type][0]}</span></td>
+      <td data-sort="${e.ticker}"><strong>${short(e.ticker)}</strong></td>
+      <td class="num" data-sort="${e.price ?? ''}">${e.price == null ? '' : money(e.price)}</td>
+      <td class="num ${cls(e.ret)}" data-sort="${e.ret ?? ''}">${e.ret == null ? '' : sgn(e.ret)}</td>
+      <td class="sm wrapcell muted">${esc(e.note)}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="muted">Nothing yet.</td></tr>') + '</tbody>';
+  makeSortable(document.getElementById('events'));
+}
+
+async function render() {
+  D = await loadMarket(market);
+  stamp(D);
+  document.getElementById('weeks').innerHTML = `<thead><tr><th>Week of</th><th>Market</th><th>Bought</th>
+    <th>Sold</th><th>Pool changes</th><th class="num">Open</th><th class="num">Pool</th><th>Buy list that week</th></tr></thead><tbody>` +
+    D.weeks.map(w => `<tr><td>${dfmt(w.date)}</td>
+      <td>${w.market_ok ? '<span class="pos">healthy</span>' : '<span class="neg">weak</span>'}</td>
+      <td class="wrapcell">${w.bought.length ? `<span class="pos">${list(w.bought)}</span>` : '<span class="muted">—</span>'}</td>
+      <td class="wrapcell">${w.sold.length ? w.sold.map(s => `<span class="${cls(s.ret)}">${short(s.ticker)} ${sgn(s.ret, 0)}</span>`).join(', ') : '<span class="muted">—</span>'}</td>
+      <td class="sm wrapcell">${w.pool_in.length ? 'in: ' + list(w.pool_in) : ''}${w.pool_in.length && w.pool_out.length ? ' · ' : ''}${w.pool_out.length ? 'out: ' + list(w.pool_out) : ''}${!w.pool_in.length && !w.pool_out.length ? '<span class="muted">—</span>' : ''}</td>
+      <td class="num">${w.n_open}</td><td class="num">${w.n_pool}</td>
+      <td class="sm wrapcell muted">${list(w.buy_list)}</td></tr>`).join('') + '</tbody>';
+
+  const ct = document.getElementById('closed');
+  ct.innerHTML = `<thead><tr><th>Company</th><th>Bought</th><th>Sold</th><th class="num">Entry</th>
+    <th class="num">Exit</th><th class="num">Result</th><th class="num">Held</th><th>Closed by</th></tr></thead><tbody>` +
+    (D.sold.length ? D.sold.map(x => `<tr><td data-sort="${x.ticker}"><strong>${short(x.ticker)}</strong><div class="sm muted">${esc(x.theme)}</div></td>
+      <td data-sort="${x.date}">${dfmt(x.date)}</td><td data-sort="${x.exit_date}">${dfmt(x.exit_date)}</td>
+      <td class="num" data-sort="${x.entry}">${money(x.entry)}</td><td class="num" data-sort="${x.exit}">${money(x.exit)}</td>
+      <td class="num ${cls(x.ret)}" data-sort="${x.ret}"><strong>${sgn(x.ret)}</strong></td>
+      <td class="num" data-sort="${x.days}">${x.days}d</td><td class="sm wrapcell muted">${esc(x.reason)}</td></tr>`).join('')
+      : '<tr><td colspan="8" class="muted">No position has been closed yet.</td></tr>') + '</tbody>';
+  makeSortable(ct);
+
+  document.getElementById('ev-filter').innerHTML = [['trades', 'Buys and sells'], ['pool', 'Pool changes'], ['all', 'Everything']]
+    .map(([k, l]) => `<button class="chip" aria-pressed="${k === evf}" data-e="${k}">${l}</button>`).join('');
+  document.querySelectorAll('#ev-filter .chip').forEach(b => b.onclick = () => {
+    evf = b.dataset.e;
+    document.querySelectorAll('#ev-filter .chip').forEach(x => x.setAttribute('aria-pressed', x.dataset.e === evf));
+    paintEvents();
+  });
+  paintEvents();
+}
+marketChips(() => render().catch(showErr));
+function showErr(e) {
+  document.getElementById('stamp').textContent = 'No data loaded';
+  document.getElementById('weeks').innerHTML = `<tbody><tr><td>${failureHtml(e, market)}</td></tr></tbody>`;
+}
+render().catch(showErr);
+</script>
+</body>
+</html>

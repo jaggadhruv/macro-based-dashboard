@@ -1,4 +1,4 @@
-// Shared helpers for both pages. No dependencies, no build step.
+// Shared helpers for every page. No dependencies, no build step.
 
 const MARKETS = ['india', 'us'];
 let DATA = {};
@@ -132,10 +132,10 @@ function stamp(d) {
   if (el) {
     el.innerHTML =
       `<span class="freshdot ${f.cls}" title="Snapshot is ${f.label}"></span>` +
-      `Updated <b>${age ? age.text : d.generated_utc}</b>` +
-      `<span class="dim"> · data through <b>${d.data_through}</b>` +
+      `<span>Updated&nbsp;<b>${age ? age.text : d.generated_utc}</b>&nbsp;</span>` +
+      `<span class="dim">· data through <b>${d.data_through}</b>` +
       ` · refreshes ${every === 7 ? 'weekly' : every === 1 ? 'daily' : 'every ' + every + ' days'}` +
-      ` · ${d.summary.themes} sectors, ${d.summary.themes_in_cycle} in cycle</span>`;
+      ` · ${d.counts.pool} of ${d.counts.universe} companies in the pool</span>`;
     el.title = age
       ? `Snapshot generated ${age.local} your time (${d.generated_utc}).\n` +
         `Latest closing prices are from ${d.data_through}.`
@@ -202,62 +202,33 @@ function makeSortable(table) {
   });
 }
 
-// Oscillator line chart as inline SVG, drawn from the weekly series.
-function oscChart(series, signals, entryZone, exitZone, h = 170) {
-  if (!series || series.length < 2) return '<p class="hint">Not enough history.</p>';
-  const w = 1000, pl = 34, pr = 8, pt = 8, pb = 20;
-  const pw = w - pl - pr, ph = h - pt - pb;
-  const n = series.length;
-  const X = i => pl + (i / (n - 1)) * pw;
-  const Y = v => pt + (1 - v / 100) * ph;
-  const idx = {}; series.forEach((p, i) => idx[p.d] = i);
+// ---- shared by the Plan, Pool and History pages ---------------------------
 
-  let s = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Cycle oscillator">`;
-  s += `<rect x="${pl}" y="${Y(entryZone)}" width="${pw}" height="${ph - (Y(entryZone) - pt)}" fill="#1F6F5C" opacity=".08"/>`;
-  s += `<rect x="${pl}" y="${pt}" width="${pw}" height="${Y(exitZone) - pt}" fill="#A63D2F" opacity=".08"/>`;
-  [0, 25, 50, 75, 100].forEach(l => {
-    s += `<line x1="${pl}" y1="${Y(l)}" x2="${w - pr}" y2="${Y(l)}" stroke="currentColor" stroke-opacity=".18" stroke-dasharray="2 3"/>`;
-    s += `<text x="${pl - 6}" y="${Y(l) + 3.5}" text-anchor="end" font-family="ui-monospace,monospace" font-size="9.5" fill="currentColor" fill-opacity=".55">${l}</text>`;
-  });
-  s += `<polyline points="${series.map((p, i) => `${X(i).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ')}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>`;
+const CUR = () => (market === 'india' ? '\u20B9' : '$');
+const money = (v, d = 2) => v == null ? '\u2014'
+  : v.toLocaleString(market === 'india' ? 'en-IN' : 'en-US',
+                     { minimumFractionDigits: d, maximumFractionDigits: d });
+const short = t => t.replace(/\.(NS|BO)$/, '');
+const dfmt = s => s ? new Date(s + 'T00:00:00Z').toLocaleDateString(undefined,
+  { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }) : '\u2014';
+const daysAgo = s => Math.round((Date.now() - new Date(s + 'T00:00:00Z').getTime()) / 86400000);
+const esc = s => String(s ?? '').replace(/[&<>"]/g,
+  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  (signals || []).forEach(g => {
-    // Signals are daily, the series is weekly: snap to the nearest week.
-    let i = idx[g.date];
-    if (i === undefined) {
-      i = series.findIndex(p => p.d >= g.date);
-      if (i < 0) return;
-    }
-    const c = g.signal === 'ENTRY' ? '#1F6F5C' : '#A63D2F';
-    s += `<line x1="${X(i).toFixed(1)}" y1="${pt}" x2="${X(i).toFixed(1)}" y2="${pt + ph}" stroke="${c}" stroke-width="1.1" opacity=".55"/>`;
-    s += `<circle cx="${X(i).toFixed(1)}" cy="${Y(g.oscillator).toFixed(1)}" r="3.6" fill="${c}"><title>${g.signal} ${g.date}</title></circle>`;
-  });
-
-  const step = Math.max(1, Math.floor(n / 7));
-  for (let i = 0; i < n; i += step) {
-    const d = new Date(series[i].d);
-    s += `<text x="${X(i).toFixed(1)}" y="${h - 5}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="currentColor" fill-opacity=".55">${d.toLocaleString('en', { month: 'short' })} ${String(d.getFullYear()).slice(2)}</text>`;
-  }
-  return s + '</svg>';
+// Browser storage is a per-device convenience only (capital, which names you
+// own, when you last looked). It can be missing or blocked, so every access is
+// guarded and the page works without it. Nothing here is ever uploaded.
+const store = {
+  get(k, dflt) { try { const v = localStorage.getItem(k); return v == null ? dflt : JSON.parse(v); }
+                 catch (e) { return dflt; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } },
+};
+const owned = () => new Set(store.get('owned-' + market, []));
+function toggleOwned(t) {
+  const s = owned();
+  s.has(t) ? s.delete(t) : s.add(t);
+  store.set('owned-' + market, [...s]);
 }
+const zoneTag = z => !z ? '' : `<span class="tag ${z === 'leading' ? 's-pullback'
+  : z === 'building' ? 's-extended' : z === 'avoid' ? 's-broken' : 's-neutral'}">${z}</span>`;
 
-// Diverging bar: value relative to zero, scaled against the widest in the set.
-function rsBar(v, maxAbs) {
-  if (v == null || !maxAbs) return '';
-  const half = 50, w = Math.min(50, Math.abs(v) / maxAbs * 50);
-  const c = v >= 0 ? 'var(--long)' : 'var(--short)';
-  const left = v >= 0 ? half : half - w;
-  return `<div class="rsbar"><span class="mid" style="left:${half}%"></span>` +
-         `<i style="left:${left}%;width:${w}%;background:${c}"></i></div>`;
-}
-
-function ribbon(cycles) {
-  if (!cycles || !cycles.length) return '<p class="hint">No completed cycles yet.</p>';
-  return '<div class="ribbon">' + cycles.map(c => {
-    const col = c.ret >= 0 ? '#1F6F5C' : '#A63D2F';
-    const op = Math.min(1, 0.42 + Math.abs(c.ret) * 1.6);
-    return `<div class="seg" style="background:${col};opacity:${op.toFixed(2)}" ` +
-      `title="${c.entry} → ${c.exit} (${c.reason}), ${c.days} days, dd ${pct(c.dd)}">` +
-      `${sgn(c.ret)}<small>${c.entry.slice(0, 7)}</small></div>`;
-  }).join('') + '</div>';
-}
