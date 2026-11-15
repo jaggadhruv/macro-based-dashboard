@@ -1,0 +1,199 @@
+{
+ "market": "india",
+ "started": "2026-11-13",
+ "last_run": "2026-11-13",
+ "open": {
+  "MANKIND.NS": {
+   "date": "2026-11-13",
+   "entry": 2640.0,
+   "stop": 2244.0,
+   "stop0": 2244.0,
+   "risk_pct": 0.15,
+   "buy_max": 2692.8,
+   "setup": "breakout",
+   "why": "cleared its previous three-month high in the last two weeks",
+   "theme": "Pharma & chemicals",
+   "peak": 2640.0,
+   "last": 2640.0
+  },
+  "KARURVYSYA.NS": {
+   "date": "2026-11-13",
+   "entry": 381.55,
+   "stop": 324.32,
+   "stop0": 324.32,
+   "risk_pct": 0.15,
+   "buy_max": 389.18,
+   "setup": "breakout",
+   "why": "cleared its previous three-month high in the last two weeks",
+   "theme": "Banks & financials",
+   "peak": 381.55,
+   "last": 381.55
+  },
+  "SONACOMS.NS": {
+   "date": "2026-11-13",
+   "entry": 919.0,
+   "stop": 781.15,
+   "stop0": 781.15,
+   "risk_pct": 0.15,
+   "buy_max": 937.38,
+   "setup": "breakout",
+   "why": "cleared its previous three-month high in the last two weeks",
+   "theme": "Auto & ancillaries",
+   "peak": 919.0,
+   "last": 919.0
+  },
+  "COFORGE.NS": {
+   "date": "2026-11-13",
+   "entry": 2028.0,
+   "stop": 1723.8,
+   "stop0": 1723.8,
+   "risk_pct": 0.15,
+   "buy_max": 2115.33,
+   "setup": "breakout",
+   "why": "cleared its previous three-month high in the last two weeks",
+   "theme": "IT & digital",
+   "peak": 2028.0,
+   "last": 2028.0
+  },
+  "APLAPOLLO.NS": {
+   "date": "2026-11-13",
+   "entry": 2251.6,
+   "stop": 1994.1,
+   "stop0": 1994.1,
+   "risk_pct": 0.1144,
+   "buy_max": 2319.15,
+   "setup": "pullback",
+   "why": "long-term uptrend, price back near its rising 50-day average",
+   "theme": "Metals & materials",
+   "peak": 2251.6,
+   "last": 2251.6
+  }
+ },
+ "closed": [],
+ "events": [
+  {
+   "date": "2026-11-13",
+   "type": "START",
+   "ticker": "",
+   "note": "Book started with 41 companies in the pool"
+  },
+  {
+   "date": "2026-11-13",
+   "type": "BUY",
+   "ticker": "MANKIND.NS",
+   "price": 2640.0,
+   "stop": 2244.0,
+   "note": "cleared its previous three-month high in the last two weeks",
+   "setup": "breakout",
+   "theme": "Pharma & chemicals"
+  },
+  {
+   "date": "2026-11-13",
+   "type": "BUY",
+   "ticker": "KARURVYSYA.NS",
+   "price": 381.55,
+   "stop": 324.32,
+   "note": "cleared its previous three-month high in the last two weeks",
+   "setup": "breakout",
+   "theme": "Banks & financials"
+  },
+  {
+   "date": "2026-11-13",
+   "type": "BUY",
+   "ticker": "SONACOMS.NS",
+   "price": 919.0,
+   "stop": 781.15,
+   "note": "cleared its previous three-month high in the last two weeks",
+   "setup": "breakout",
+   "theme": "Auto & ancillaries"
+  },
+  {
+   "date": "2026-11-13",
+   "type": "BUY",
+   "ticker": "COFORGE.NS",
+   "price": 2028.0,
+   "stop": 1723.8,
+   "note": "cleared its previous three-month high in the last two weeks",
+   "setup": "breakout",
+   "theme": "IT & digital"
+  },
+  {
+   "date": "2026-11-13",
+   "type": "BUY",
+   "ticker": "APLAPOLLO.NS",
+   "price": 2251.6,
+   "stop": 1994.1,
+   "note": "long-term uptrend, price back near its rising 50-day average",
+   "setup": "pullback",
+   "theme": "Metals & materials"
+  }
+ ],
+ "weeks": [
+  {
+   "date": "2026-11-13",
+   "market_ok": true,
+   "bought": [
+    "MANKIND.NS",
+    "KARURVYSYA.NS",
+    "SONACOMS.NS",
+    "COFORGE.NS",
+    "APLAPOLLO.NS"
+   ],
+   "sold": [],
+   "pool_in": [],
+   "pool_out": [],
+   "buy_list": [
+    "APLAPOLLO.NS",
+    "COFORGE.NS",
+    "KARURVYSYA.NS",
+    "MANKIND.NS",
+    "SONACOMS.NS"
+   ],
+   "n_open": 5,
+   "n_pool": 41
+  }
+ ],
+ "pool": [
+  "AFFLE.NS",
+  "AJANTPHARM.NS",
+  "APARINDS.NS",
+  "APLAPOLLO.NS",
+  "BAJFINANCE.NS",
+  "BOSCHLTD.NS",
+  "CHOLAFIN.NS",
+  "COFORGE.NS",
+  "CUMMINSIND.NS",
+  "DIVISLAB.NS",
+  "ECLERX.NS",
+  "EICHERMOT.NS",
+  "ENDURANCE.NS",
+  "GABRIEL.NS",
+  "HEROMOTOCO.NS",
+  "HINDCOPPER.NS",
+  "ICICIBANK.NS",
+  "IEX.NS",
+  "IRCTC.NS",
+  "KALYANKJIL.NS",
+  "KARURVYSYA.NS",
+  "LUMAXTECH.NS",
+  "LUPIN.NS",
+  "MANKIND.NS",
+  "MARUTI.NS",
+  "MUTHOOTFIN.NS",
+  "NEWGEN.NS",
+  "PERSISTENT.NS",
+  "PFC.NS",
+  "POLYCAB.NS",
+  "POWERINDIA.NS",
+  "RAILTEL.NS",
+  "RECLTD.NS",
+  "SBIN.NS",
+  "SHRIRAMFIN.NS",
+  "SOLARINDS.NS",
+  "SONACOMS.NS",
+  "SUNPHARMA.NS",
+  "UNOMINDA.NS",
+  "WAAREEENER.NS",
+  "ZYDUSLIFE.NS"
+ ]
+}
