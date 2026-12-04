@@ -126,6 +126,7 @@ jobs:
       - name: Refresh snapshots
         id: refresh
         run: |
+          set -o pipefail       # a crash must still count as a failure through "| tee"
           FAILED=""
           FRESH=""
           [ "${{ github.event.inputs.fresh }}" = "true" ] && FRESH="--fresh"
@@ -134,7 +135,8 @@ jobs:
             OK=0
             # Yahoo intermittently rate-limits datacenter IPs; retry with a pause.
             for ATTEMPT in 1 2 3; do
-              if python3 run.py --market "$M" --max-age 1 --no-serve $FRESH; then
+              mkdir -p run_logs
+              if python3 run.py --market "$M" --max-age 1 --no-serve $FRESH 2>&1 | tee "run_logs/$M.log"; then
                 OK=1; break
               fi
               echo "::warning::$M attempt $ATTEMPT failed"
@@ -169,8 +171,17 @@ jobs:
               started = datetime.datetime.fromisoformat(os.environ["STARTED"].replace("Z", "+00:00"))
               if made < started - datetime.timedelta(minutes=1):
                   bad.append(f"{m}: the refresh FAILED in this run, so the page still shows the "
-                             "previous snapshot. The reason is the '" + m.upper() + " crashed' error "
-                             "above, or near the end of the 'Refresh snapshots' step log")
+                             "previous snapshot. The reason is printed just above.")
+                  try:
+                      log = open(f"run_logs/{m}.log", encoding="utf-8", errors="replace").read().splitlines()
+                  except FileNotFoundError:
+                      log = ["(no log was written for this market)"]
+                  i = min([k for k, l in enumerate(log) if "failed:" in l or "crashed" in l
+                           or "Traceback" in l] or [max(len(log) - 25, 0)])
+                  print(f"----- why {m} failed (from the Refresh snapshots step) -----")
+                  for l in log[max(i - 3, 0): i + 25]:
+                      print(l)
+                  print("-" * 60)
                   continue
               if d.get("code_version") != run.CODE_VERSION:
                   bad.append(f"{m}: made by code {d.get('code_version')}, expected {run.CODE_VERSION}")

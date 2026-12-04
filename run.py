@@ -43,7 +43,7 @@ from engine.forward import describe as fwd_describe
 from engine.forward import fetch_forward, forward_score
 from fetch.prices import DATA, load_ohlcv, tidy_dates, update_cache
 
-CODE_VERSION = "2026-12-04e"   # shown on the page, so you can tell which code made a snapshot
+CODE_VERSION = "2026-12-04f"   # shown on the page, so you can tell which code made a snapshot
 from report.snapshot import emit
 from themes import INDIA_THEMES, US_THEMES, all_tickers
 
