@@ -98,30 +98,50 @@ GAP_FILL = 5      # a stock missing up to 5 sessions carries its last price thro
 
 def tech_frames(close: pd.DataFrame, high: pd.DataFrame | None = None,
                 low: pd.DataFrame | None = None) -> dict:
-    """Every rolling series the rules need, computed once for all tickers.
-    Short gaps are bridged first: the rolling windows need every day filled,
-    so one missing day would otherwise blank a stock for a whole year."""
-    c = close.ffill(limit=GAP_FILL)
-    f = {"close": c}
-    f["ma20"] = c.rolling(20, min_periods=20).mean()
-    f["ma50"] = c.rolling(50, min_periods=50).mean()
-    f["ma200"] = c.rolling(200, min_periods=200).mean()
-    f["ma50_prev"] = f["ma50"].shift(12)
-    f["ma200_prev"] = f["ma200"].shift(21)
-    f["hi52"] = c.rolling(252, min_periods=252).max()
-    f["lo_recent"] = c.rolling(63, min_periods=63).min()
-    f["lo_older"] = c.shift(63).rolling(189, min_periods=189).min()
-    f["r3"] = c / c.shift(63) - 1
-    f["r6"] = c / c.shift(126) - 1
-    f["r12_1"] = c.shift(21) / c.shift(252) - 1     # 12 months, skipping the last one
-    if high is not None and low is not None:
-        h = high.reindex_like(c).ffill(limit=GAP_FILL)
-        lo = low.reindex_like(c).ffill(limit=GAP_FILL)
-        prev = c.shift(1)
-        tr = np.maximum(h - lo, np.maximum((h - prev).abs(), (lo - prev).abs()))
-        f["atr"] = tr.rolling(14, min_periods=14).mean()
-    else:
-        f["atr"] = c.diff().abs().rolling(14, min_periods=14).mean()
+    """Every rolling series the rules need, for all tickers.
+
+    Each stock is measured on its OWN trading days (its prices with the gaps
+    taken out), then laid back onto the shared calendar. A date the stock did
+    not trade, an extra index-only session, or a day Yahoo split in two can
+    then never blank its 200-day average or 52-week high. Values carry over a
+    gap of up to GAP_FILL sessions, so the latest date still has a reading."""
+    idx = close.index
+    names = ("ma20", "ma50", "ma200", "ma50_prev", "ma200_prev", "hi52", "lo_recent",
+             "lo_older", "r3", "r6", "r12_1", "atr")
+    cols = {k: {} for k in names}
+    for t in close.columns:
+        s = close[t].dropna()
+        s = s[~s.index.duplicated(keep="last")]
+        if s.empty:
+            continue
+        ma50 = s.rolling(50, min_periods=50).mean()
+        ma200 = s.rolling(200, min_periods=200).mean()
+        out = {
+            "ma20": s.rolling(20, min_periods=20).mean(),
+            "ma50": ma50, "ma200": ma200,
+            "ma50_prev": ma50.shift(12), "ma200_prev": ma200.shift(21),
+            "hi52": s.rolling(252, min_periods=252).max(),
+            "lo_recent": s.rolling(63, min_periods=63).min(),
+            "lo_older": s.shift(63).rolling(189, min_periods=189).min(),
+            "r3": s / s.shift(63) - 1,
+            "r6": s / s.shift(126) - 1,
+            "r12_1": s.shift(21) / s.shift(252) - 1,   # 12 months, skipping the last one
+        }
+        prev = s.shift(1)
+        if high is not None and low is not None and t in high.columns and t in low.columns:
+            h = high[t].reindex(s.index).fillna(s)
+            lo = low[t].reindex(s.index).fillna(s)
+            tr = np.maximum(h - lo, np.maximum((h - prev).abs(), (lo - prev).abs()))
+        else:
+            tr = (s - prev).abs()
+        out["atr"] = tr.rolling(14, min_periods=14).mean()
+        for k, v in out.items():
+            cols[k][t] = v
+    f = {"close": close.ffill(limit=GAP_FILL)}
+    for k in names:
+        df = pd.DataFrame(cols[k], columns=close.columns) if cols[k] else \
+            pd.DataFrame(index=idx, columns=close.columns, dtype=float)
+        f[k] = df.reindex(idx).ffill(limit=GAP_FILL)
     return f
 
 

@@ -30,7 +30,9 @@ on:
         type: boolean
         default: false
   push:
-    # Pushing code republishes the site with the existing data (no refresh).
+    # Uploading new code runs the whole pipeline, so the page always reflects
+    # the code in the repo. (The bot's own snapshot commits do not trigger
+    # this, so there is no loop.)
     branches: [main]
 
 concurrency:
@@ -39,9 +41,6 @@ concurrency:
 
 jobs:
   update:
-    # Only the schedule and the manual button refresh data. A code push just
-    # republishes, which takes about a minute.
-    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
