@@ -41,7 +41,9 @@ from engine import fundamentals as fund
 from engine import valuation as VAL
 from engine.forward import describe as fwd_describe
 from engine.forward import fetch_forward, forward_score
-from fetch.prices import DATA, load_ohlcv, update_cache
+from fetch.prices import DATA, load_ohlcv, tidy_dates, update_cache
+
+CODE_VERSION = "2026-12-04c"   # shown on the page, so you can tell which code made a snapshot
 from report.snapshot import emit
 from themes import INDIA_THEMES, US_THEMES, all_tickers
 
@@ -64,7 +66,7 @@ def needs_refresh(market: str, stale_days: int) -> tuple[bool, str]:
     if not path.exists():
         return True, "no cache yet"
     try:
-        last = pd.read_parquet(path).index[-1]
+        last = tidy_dates(pd.read_parquet(path), market).index[-1]
     except Exception as e:
         return True, f"cache unreadable ({e})"
     age = (datetime.now() - last.to_pydatetime()).days
@@ -181,6 +183,20 @@ def process_market(market: str, args) -> bool:
     else:
         b3 = b6 = b12 = 0.0
     tech = B.tech_at(frames, as_of_ts, b6)
+    n_hist = int(tech["has_history"].sum()) if "has_history" in tech else 0
+    if live and n_hist < 0.5 * len(live):
+        # Say exactly what is wrong with the price file, on the page itself.
+        last = close[live].iloc[-260:]
+        filled = last.notna().mean()
+        msg = (f"Price history problem: only {n_hist} of {len(live)} live tickers have a full "
+               f"year. The file has {len(close)} dates from {close.index[0].date()} to "
+               f"{close.index[-1].date()}; over its last 260 dates the median stock has a "
+               f"price on {filled.median():.0%} of them. Missing 200-day average for "
+               f"{int(tech['ma200'].isna().sum())}, missing 12-month return for "
+               f"{int(tech['r12_1'].isna().sum())}. If this repeats, run the workflow by hand "
+               "with 'Download all prices again' ticked.")
+        warnings.append(msg)
+        print("        " + msg)
     reg = regime(bench, BENCH_NAME[market])
     sec = B.sector_scores(tech, sector_live, b3, b6)
     zones = sec["zone"].to_dict() if not sec.empty else {}
@@ -445,6 +461,7 @@ def process_market(market: str, args) -> bool:
         "market": market, "data_through": as_of,
         "generated_utc": now.strftime("%Y-%m-%d %H:%M UTC"),
         "generated_iso": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "code_version": CODE_VERSION,
         "config": {**CONFIG, **{k: C[k] for k in ("n_positions", "max_per_sector", "crash_stop",
                                                     "buy_up_to", "n_leading")}},
         "warnings": warnings, "regime": reg, "bench_name": BENCH_NAME[market],

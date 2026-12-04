@@ -25,6 +25,10 @@ on:
         type: choice
         options: [both, india, us]
         default: both
+      fresh:
+        description: "Download all prices again (repairs a damaged price history; slower)"
+        type: boolean
+        default: false
   push:
     # Pushing code republishes the site with the existing data (no refresh).
     branches: [main]
@@ -93,12 +97,14 @@ jobs:
       - name: Refresh snapshots
         run: |
           FAILED=""
+          FRESH=""
+          [ "${{ github.event.inputs.fresh }}" = "true" ] && FRESH="--fresh"
           for M in ${{ steps.pick.outputs.list }}; do
             echo "::group::$M"
             OK=0
             # Yahoo intermittently rate-limits datacenter IPs; retry with a pause.
             for ATTEMPT in 1 2 3; do
-              if python3 run.py --market "$M" --max-age 1 --no-serve; then
+              if python3 run.py --market "$M" --max-age 1 --no-serve $FRESH; then
                 OK=1; break
               fi
               echo "::warning::$M attempt $ATTEMPT failed"

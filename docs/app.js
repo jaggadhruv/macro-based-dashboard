@@ -135,7 +135,8 @@ function stamp(d) {
       `<span>Updated&nbsp;<b>${age ? age.text : d.generated_utc}</b>&nbsp;</span>` +
       `<span class="dim">· data through <b>${d.data_through}</b>` +
       ` · refreshes ${every === 7 ? 'weekly' : every === 1 ? 'daily' : 'every ' + every + ' days'}` +
-      ` · ${d.counts.pool} of ${d.counts.universe} companies in the pool</span>`;
+      ` · ${d.counts.pool} of ${d.counts.universe} companies in the pool` +
+      (d.code_version ? ` · code ${d.code_version}` : ' · code: old version') + `</span>`;
     el.title = age
       ? `Snapshot generated ${age.local} your time (${d.generated_utc}).\n` +
         `Latest closing prices are from ${d.data_through}.`
