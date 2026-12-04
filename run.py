@@ -43,7 +43,7 @@ from engine.forward import describe as fwd_describe
 from engine.forward import fetch_forward, forward_score
 from fetch.prices import DATA, load_ohlcv, tidy_dates, update_cache
 
-CODE_VERSION = "2026-12-04d"   # shown on the page, so you can tell which code made a snapshot
+CODE_VERSION = "2026-12-04e"   # shown on the page, so you can tell which code made a snapshot
 from report.snapshot import emit
 from themes import INDIA_THEMES, US_THEMES, all_tickers
 
@@ -140,13 +140,14 @@ def process_market(market: str, args) -> bool:
     print(f"\n{'=' * 64}\n{market.upper()}  |  {len(tickers)} companies in {len(themes)} sectors\n{'=' * 64}")
     ohlcv = load_prices(market, tickers, args)
     if ohlcv is None:
+        print(f"::error::{market.upper()}: no price data could be downloaded or loaded")
         return False
     if args.as_of:                                # testing aid: replay an earlier date
         ohlcv = {k: v.loc[:args.as_of] for k, v in ohlcv.items()}
     ohlcv, odd_days = B.clean_calendar(ohlcv, tickers)
     close = ohlcv["Close"]
     if close.empty:
-        print("  No usable price dates.")
+        print(f"::error::{market.upper()}: the price file has no usable dates")
         return False
     as_of_ts = close.index[-1]
     as_of = as_of_ts.strftime("%Y-%m-%d")
@@ -208,11 +209,27 @@ def process_market(market: str, args) -> bool:
     print("  [3/6] Financial gate, valuation, analysts")
     recs, w = fund.load_all(market, tickers, offline=args.offline)
     warnings += w
+    bad_rows = []                                 # companies whose data broke a step
+
+    def guard(t, what, fn, fallback):
+        try:
+            return fn()
+        except Exception as e:
+            bad_rows.append(f"{t} ({what}: {type(e).__name__}: {str(e)[:80]})")
+            return fallback
+
+    def _price_at_fetch(t, r):
+        when = pd.Timestamp(r["fetched"])
+        if when.tzinfo is not None:
+            when = when.tz_convert(None)
+        s = close[t].loc[:when].dropna()
+        r["price_at_fetch"] = float(s.iloc[-1]) if len(s) else None
+
     for t, r in recs.items():                     # price on the day statements were fetched
         if r and r.get("ok") and r.get("fetched") and t in close.columns:
-            s = close[t].loc[:r["fetched"]].dropna()
-            r["price_at_fetch"] = float(s.iloc[-1]) if len(s) else None
-    fa = {t: fund.evaluate(recs.get(t), market, sector_of.get(t)) for t in tickers}
+            guard(t, "price on fetch day", lambda: _price_at_fetch(t, r), None)
+    fa = {t: guard(t, "financial gate", lambda: fund.evaluate(recs.get(t), market, sector_of.get(t)),
+                   fund.evaluate(None, market, sector_of.get(t))) for t in tickers}
     judged = [t for t in tickers if fa[t]["kind"] is not None]
     passed = [t for t in tickers if fa[t]["passed"]]
     print(f"        {len(passed)} of {len(tickers)} pass  ({len(judged)} had usable statements)")
@@ -224,7 +241,7 @@ def process_market(market: str, args) -> bool:
     held = list(book["open"].keys())
 
     px_now = {t: float(close[t].dropna().iloc[-1]) for t in live if close[t].notna().any()}
-    pe = {t: VAL.pe_now(recs.get(t), px_now.get(t)) for t in judged}
+    pe = {t: guard(t, "P/E", lambda: VAL.pe_now(recs.get(t), px_now.get(t)), None) for t in judged}
     sec_pe = VAL.sector_medians(pe, {t: sector_of[t] for t in judged})
 
     # Companies that missed the financial gate by a single test are scored too,
@@ -233,14 +250,19 @@ def process_market(market: str, args) -> bool:
                 and not fa[t]["reasons"][0].startswith("too little data")]
     need = sorted(set(passed) | set(held) | set(near_fin))
     fwd, val = {}, {}
+    no_fwd = {"fwd_score": None, "fwd_reject": None, "coverage": "none",
+              "summary": "no analyst coverage", "growth": None}
     for t in need:
-        f = fetch_forward(t, price=px_now.get(t), cache_only=args.offline)
-        fs = forward_score(f) if f.get("ok") else {"fwd_score": None, "fwd_reject": None,
-                                                   "coverage": "none"}
-        fwd[t] = {**fs, "summary": fwd_describe(f) if f.get("ok") else "no analyst coverage",
-                  "growth": f.get("fwd_growth") if f.get("ok") else None}
-        g = VAL.growth_for_peg(fa[t]["metrics"].get("ni_cagr"), fwd[t]["growth"], fwd[t]["coverage"])
-        val[t] = VAL.value_score(pe.get(t), g, sec_pe.get(sector_of.get(t)))
+        def _fwd():
+            f = fetch_forward(t, price=px_now.get(t), cache_only=args.offline)
+            if not f.get("ok"):
+                return dict(no_fwd)
+            return {**forward_score(f), "summary": fwd_describe(f), "growth": f.get("fwd_growth")}
+        fwd[t] = guard(t, "analyst data", _fwd, dict(no_fwd))
+        val[t] = guard(t, "valuation", lambda: VAL.value_score(
+            pe.get(t), VAL.growth_for_peg(fa[t]["metrics"].get("ni_cagr"), fwd[t]["growth"],
+                                          fwd[t]["coverage"]),
+            sec_pe.get(sector_of.get(t))), VAL.value_score(None, None, None))
 
     # ---- score every company that could be bought or is held
     rows = []
@@ -316,7 +338,12 @@ def process_market(market: str, args) -> bool:
         r = ranked.loc[t]
         info[t] = {"sector": sector_of[t], "rank": int(r["overall_rank"]), "final": float(r["final"]),
                    "quality": fa[t]["score"], "value": val[t]["value"], "tech": float(r["tech"]),
-                   "why": why(t)}
+                   "why": guard(t, "summary text", lambda: why(t), "")}
+    if bad_rows:
+        warnings.append(f"{len(bad_rows)} companies hit a data error in one step and were judged "
+                        "without it (please report): " + "; ".join(bad_rows[:6]))
+        for b in bad_rows[:6]:
+            print("        data error: " + b)
 
     # ---- book: crash stops, then the monthly review if due
     print("  [4/6] Basket")
@@ -609,6 +636,11 @@ def main() -> None:
             import traceback
             print(f"\n  {m.upper()} failed: {type(e).__name__}: {e}")
             traceback.print_exc(limit=5)
+            here = [fr for fr in traceback.extract_tb(e.__traceback__)
+                    if str(ROOT) in fr.filename]
+            where = (f" at {Path(here[-1].filename).relative_to(ROOT)} line {here[-1].lineno}"
+                     f" ({here[-1].line})") if here else ""
+            print(f"::error::{m.upper()} crashed: {type(e).__name__}: {str(e)[:300]}{where}")
     if not done:
         print("\nNothing was produced. Check the messages above.")
         sys.exit(1)

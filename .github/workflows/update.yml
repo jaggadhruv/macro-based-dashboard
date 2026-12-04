@@ -119,6 +119,7 @@ jobs:
         id: pick
         run: |
           M="${{ github.event.inputs.market || 'both' }}"
+          echo "started=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
           if [ "$M" = "both" ]; then echo "list=india us" >> "$GITHUB_OUTPUT"
           else echo "list=$M" >> "$GITHUB_OUTPUT"; fi
 
@@ -152,6 +153,7 @@ jobs:
       - name: Sanity-check output
         env:
           MARKETS: ${{ steps.pick.outputs.list }}
+          STARTED: ${{ steps.pick.outputs.started }}
           FAILED: ${{ steps.refresh.outputs.failed }}
         run: |
           python3 - <<'PY'
@@ -164,11 +166,13 @@ jobs:
               except FileNotFoundError:
                   bad.append(f"{m}: no site data was written"); continue
               made = datetime.datetime.fromisoformat(d["generated_iso"].replace("Z", "+00:00"))
-              hours = (datetime.datetime.now(datetime.timezone.utc) - made).total_seconds() / 3600
-              if hours > 3:
-                  bad.append(f"{m}: not refreshed in this run (snapshot is {hours:.0f} hours old); "
-                             "the 'Refresh snapshots' step log shows why")
-              elif d.get("code_version") != run.CODE_VERSION:
+              started = datetime.datetime.fromisoformat(os.environ["STARTED"].replace("Z", "+00:00"))
+              if made < started - datetime.timedelta(minutes=1):
+                  bad.append(f"{m}: the refresh FAILED in this run, so the page still shows the "
+                             "previous snapshot. The reason is the '" + m.upper() + " crashed' error "
+                             "above, or near the end of the 'Refresh snapshots' step log")
+                  continue
+              if d.get("code_version") != run.CODE_VERSION:
                   bad.append(f"{m}: made by code {d.get('code_version')}, expected {run.CODE_VERSION}")
               hist = next((f["left"] for f in d.get("funnel", []) if f["step"] == "Has a year of prices"), None)
               if hist == 0:
