@@ -4,17 +4,39 @@
  "started": "2026-12-04",
  "last_run": "2026-12-04",
  "last_review": "2026-12-04",
- "cash": 0.6000000000000001,
+ "cash": 1.3877787807814457e-16,
  "bench_start": 729.760009765625,
  "open": {
+  "MSFT": {
+   "date": "2026-12-04",
+   "entry": 450.6099853515625,
+   "units": 0.00022192140265595925,
+   "stop": 337.96,
+   "sector": "Software",
+   "rank_at_entry": 3,
+   "score_at_entry": 84.4,
+   "peak": 450.6099853515625,
+   "last": 450.6099853515625
+  },
+  "MRK": {
+   "date": "2026-12-04",
+   "entry": 144.77999877929688,
+   "units": 0.000690703141615855,
+   "stop": 108.58,
+   "sector": "Healthcare",
+   "rank_at_entry": 10,
+   "score_at_entry": 71.2,
+   "peak": 144.77999877929688,
+   "last": 144.77999877929688
+  },
   "LLY": {
    "date": "2026-12-04",
    "entry": 1417.550048828125,
    "units": 7.054424645018286e-05,
    "stop": 1063.16,
    "sector": "Healthcare",
-   "rank_at_entry": 10,
-   "score_at_entry": 70.0,
+   "rank_at_entry": 14,
+   "score_at_entry": 69.4,
    "peak": 1417.550048828125,
    "last": 1417.550048828125
   },
@@ -24,10 +46,21 @@
    "units": 9.347628632589814e-05,
    "stop": 802.34,
    "sector": "Healthcare",
-   "rank_at_entry": 11,
-   "score_at_entry": 69.6,
+   "rank_at_entry": 15,
+   "score_at_entry": 68.8,
    "peak": 1069.7900390625,
    "last": 1069.7900390625
+  },
+  "PTC": {
+   "date": "2026-12-04",
+   "entry": 196.66000366210938,
+   "units": 0.0005084918038129126,
+   "stop": 147.5,
+   "sector": "Software",
+   "rank_at_entry": 17,
+   "score_at_entry": 66.7,
+   "peak": 196.66000366210938,
+   "last": 196.66000366210938
   },
   "FTNT": {
    "date": "2026-12-04",
@@ -35,25 +68,74 @@
    "units": 0.0005658349030583801,
    "stop": 132.55,
    "sector": "Software",
-   "rank_at_entry": 14,
-   "score_at_entry": 64.2,
+   "rank_at_entry": 23,
+   "score_at_entry": 63.8,
    "peak": 176.72999572753906,
    "last": 176.72999572753906
   },
-  "GD": {
+  "GILD": {
    "date": "2026-12-04",
-   "entry": 377.19500732421875,
-   "units": 0.0002651148558656419,
-   "stop": 282.9,
-   "sector": "Industrials & defence",
-   "rank_at_entry": 26,
-   "score_at_entry": 45.8,
-   "peak": 377.19500732421875,
-   "last": 377.19500732421875
+   "entry": 174.35000610351562,
+   "units": 0.0005735589131016588,
+   "stop": 130.76,
+   "sector": "Healthcare",
+   "rank_at_entry": 24,
+   "score_at_entry": 63.6,
+   "peak": 174.35000610351562,
+   "last": 174.35000610351562
+  },
+  "DRI": {
+   "date": "2026-12-04",
+   "entry": 242.69000244140625,
+   "units": 0.0004120482879147173,
+   "stop": 182.02,
+   "sector": "Consumer",
+   "rank_at_entry": 50,
+   "score_at_entry": 51.7,
+   "peak": 242.69000244140625,
+   "last": 242.69000244140625
+  },
+  "WMT": {
+   "date": "2026-12-04",
+   "entry": 126.73999786376953,
+   "units": 0.0007890168982603909,
+   "stop": 95.05,
+   "sector": "Consumer",
+   "rank_at_entry": 65,
+   "score_at_entry": 47.5,
+   "peak": 126.73999786376953,
+   "last": 126.73999786376953
+  },
+  "KO": {
+   "date": "2026-12-04",
+   "entry": 95.09500122070312,
+   "units": 0.0010515799854496348,
+   "stop": 71.32,
+   "sector": "Consumer",
+   "rank_at_entry": 73,
+   "score_at_entry": 45.6,
+   "peak": 95.09500122070312,
+   "last": 95.09500122070312
   }
  },
  "closed": [],
  "events": [
+  {
+   "date": "2026-12-04",
+   "type": "BUY",
+   "ticker": "MSFT",
+   "price": 450.6099853515625,
+   "note": "Sales +16% a year, profit +23%, return on capital 28%; P/E 25 for 22% growth (PEG 1.1): good value; +4% vs the index over 12 months",
+   "sector": "Software"
+  },
+  {
+   "date": "2026-12-04",
+   "type": "BUY",
+   "ticker": "MRK",
+   "price": 144.77999877929688,
+   "note": "Sales +3% a year, profit +8%, return on capital 17%; P/E 20 for 40% growth (PEG 0.5): good value; +38% vs the index over 12 months",
+   "sector": "Healthcare"
+  },
   {
    "date": "2026-12-04",
    "type": "BUY",
@@ -73,6 +155,14 @@
   {
    "date": "2026-12-04",
    "type": "BUY",
+   "ticker": "PTC",
+   "price": 196.66000366210938,
+   "note": "Sales +12% a year, profit +33%, return on capital 13%; P/E 32 for 22% growth (PEG 1.5): good value; -3% vs the index over 12 months",
+   "sector": "Software"
+  },
+  {
+   "date": "2026-12-04",
+   "type": "BUY",
    "ticker": "FTNT",
    "price": 176.72999572753906,
    "note": "Sales +15% a year, profit +29%, return on capital 37%; P/E 71 for 19% growth (PEG 3.7): expensive; +43% vs the index over 12 months",
@@ -81,16 +171,40 @@
   {
    "date": "2026-12-04",
    "type": "BUY",
-   "ticker": "GD",
-   "price": 377.19500732421875,
-   "note": "Sales +10% a year, profit +7%, return on capital 13%; P/E 24 for 8% growth (PEG 2.9): fair; -3% vs the index over 12 months",
-   "sector": "Industrials & defence"
+   "ticker": "GILD",
+   "price": 174.35000610351562,
+   "note": "Sales +3% a year, profit +23%, return on capital 14%; P/E 25 for 23% growth (PEG 1.1): good value; +30% vs the index over 12 months",
+   "sector": "Healthcare"
+  },
+  {
+   "date": "2026-12-04",
+   "type": "BUY",
+   "ticker": "DRI",
+   "price": 242.69000244140625,
+   "note": "Sales +8% a year, profit +7%, return on capital 15%; P/E 23 for 9% growth (PEG 2.7): fair; +21% vs the index over 12 months",
+   "sector": "Consumer"
+  },
+  {
+   "date": "2026-12-04",
+   "type": "BUY",
+   "ticker": "WMT",
+   "price": 126.73999786376953,
+   "note": "Sales +5% a year, profit +23%, return on capital 16%; P/E 46 for 18% growth (PEG 2.6): expensive; +1% vs the index over 12 months",
+   "sector": "Consumer"
+  },
+  {
+   "date": "2026-12-04",
+   "type": "BUY",
+   "ticker": "KO",
+   "price": 95.09500122070312,
+   "note": "Sales +4% a year, profit +11%, return on capital 19%; P/E 31 for 8% growth (PEG 3.7): expensive; +25% vs the index over 12 months",
+   "sector": "Consumer"
   },
   {
    "date": "2026-12-04",
    "type": "REVIEW",
    "ticker": "",
-   "note": "4 bought, 0 sold, 6 slot(s) in cash"
+   "note": "10 bought, 0 sold, 0 slot(s) in cash"
   },
   {
    "date": "2026-12-04",
@@ -104,8 +218,8 @@
    "date": "2026-12-04",
    "nav": 1.0,
    "bench": 1.0,
-   "n_open": 4,
-   "cash": 0.6
+   "n_open": 10,
+   "cash": 0.0
   }
  ],
  "reviews": [
@@ -115,53 +229,119 @@
    "market_ok": true,
    "kept": [],
    "bought": [
+    "MSFT",
+    "MRK",
     "LLY",
     "MCK",
+    "PTC",
     "FTNT",
-    "GD"
+    "GILD",
+    "DRI",
+    "WMT",
+    "KO"
    ],
    "sold": [],
-   "empty": 6,
-   "note": "only 4 companies passed every gate; 6 slot(s) stay in cash",
+   "empty": 0,
+   "note": "",
    "basket": [
     {
-     "ticker": "LLY",
+     "ticker": "MSFT",
+     "rank": 3,
+     "final": 84.4,
+     "quality": 90.3,
+     "value": 83.8,
+     "tech": 70.6,
+     "sector": "Software",
+     "action": "new"
+    },
+    {
+     "ticker": "MRK",
      "rank": 10,
-     "final": 70.0,
+     "final": 71.2,
+     "quality": 51.9,
+     "value": 91.5,
+     "tech": 89.0,
+     "sector": "Healthcare",
+     "action": "new"
+    },
+    {
+     "ticker": "LLY",
+     "rank": 14,
+     "final": 69.4,
      "quality": 86.7,
      "value": 29.3,
-     "tech": 89.1,
+     "tech": 86.2,
      "sector": "Healthcare",
      "action": "new"
     },
     {
      "ticker": "MCK",
-     "rank": 11,
-     "final": 69.6,
+     "rank": 15,
+     "final": 68.8,
      "quality": 80.9,
      "value": 36.2,
-     "tech": 91.5,
+     "tech": 87.5,
      "sector": "Healthcare",
      "action": "new"
     },
     {
-     "ticker": "FTNT",
-     "rank": 14,
-     "final": 64.2,
-     "quality": 94.9,
-     "value": 11.1,
-     "tech": 66.9,
+     "ticker": "PTC",
+     "rank": 17,
+     "final": 66.7,
+     "quality": 68.7,
+     "value": 65.5,
+     "tech": 63.4,
      "sector": "Software",
      "action": "new"
     },
     {
-     "ticker": "GD",
-     "rank": 26,
-     "final": 45.8,
-     "quality": 55.6,
-     "value": 32.1,
-     "tech": 41.7,
-     "sector": "Industrials & defence",
+     "ticker": "FTNT",
+     "rank": 23,
+     "final": 63.8,
+     "quality": 94.9,
+     "value": 11.1,
+     "tech": 65.3,
+     "sector": "Software",
+     "action": "new"
+    },
+    {
+     "ticker": "GILD",
+     "rank": 24,
+     "final": 63.6,
+     "quality": 50.9,
+     "value": 68.5,
+     "tech": 88.0,
+     "sector": "Healthcare",
+     "action": "new"
+    },
+    {
+     "ticker": "DRI",
+     "rank": 50,
+     "final": 51.7,
+     "quality": 55.0,
+     "value": 30.6,
+     "tech": 75.2,
+     "sector": "Consumer",
+     "action": "new"
+    },
+    {
+     "ticker": "WMT",
+     "rank": 65,
+     "final": 47.5,
+     "quality": 62.1,
+     "value": 10.8,
+     "tech": 66.0,
+     "sector": "Consumer",
+     "action": "new"
+    },
+    {
+     "ticker": "KO",
+     "rank": 73,
+     "final": 45.6,
+     "quality": 45.9,
+     "value": 15.3,
+     "tech": 90.3,
+     "sector": "Consumer",
      "action": "new"
     }
    ]
