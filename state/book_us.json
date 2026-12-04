@@ -5,117 +5,117 @@
  "last_run": "2026-12-04",
  "last_review": "2026-12-04",
  "cash": 1.3877787807814457e-16,
- "bench_start": 729.760009765625,
+ "bench_start": 728.0800170898438,
  "open": {
+  "INCY": {
+   "date": "2026-12-04",
+   "entry": 120.37000274658203,
+   "units": 0.0008307717680337061,
+   "stop": 90.28,
+   "sector": "Healthcare",
+   "rank_at_entry": 4,
+   "score_at_entry": 83.0,
+   "peak": 120.37000274658203,
+   "last": 120.37000274658203
+  },
+  "ACGL": {
+   "date": "2026-12-04",
+   "entry": 105.36000061035156,
+   "units": 0.0009491267978426251,
+   "stop": 79.02,
+   "sector": "Financial Services",
+   "rank_at_entry": 6,
+   "score_at_entry": 81.2,
+   "peak": 105.36000061035156,
+   "last": 105.36000061035156
+  },
+  "PGR": {
+   "date": "2026-12-04",
+   "entry": 229.16000366210938,
+   "units": 0.0004363763239742633,
+   "stop": 171.87,
+   "sector": "Financial Services",
+   "rank_at_entry": 7,
+   "score_at_entry": 79.8,
+   "peak": 229.16000366210938,
+   "last": 229.16000366210938
+  },
+  "EG": {
+   "date": "2026-12-04",
+   "entry": 416.2799987792969,
+   "units": 0.0002402229275805729,
+   "stop": 312.21,
+   "sector": "Financial Services",
+   "rank_at_entry": 18,
+   "score_at_entry": 74.4,
+   "peak": 416.2799987792969,
+   "last": 416.2799987792969
+  },
+  "PYPL": {
+   "date": "2026-12-04",
+   "entry": 57.5099983215332,
+   "units": 0.0017388280806566719,
+   "stop": 43.13,
+   "sector": "Financial Services",
+   "rank_at_entry": 20,
+   "score_at_entry": 73.4,
+   "peak": 57.5099983215332,
+   "last": 57.5099983215332
+  },
   "MRK": {
    "date": "2026-12-04",
-   "entry": 144.77999877929688,
-   "units": 0.000690703141615855,
-   "stop": 108.58,
+   "entry": 144.55999755859375,
+   "units": 0.000691754300559306,
+   "stop": 108.42,
    "sector": "Healthcare",
-   "rank_at_entry": 8,
-   "score_at_entry": 72.0,
-   "peak": 144.77999877929688,
-   "last": 144.77999877929688
+   "rank_at_entry": 25,
+   "score_at_entry": 72.4,
+   "peak": 144.55999755859375,
+   "last": 144.55999755859375
+  },
+  "CAH": {
+   "date": "2026-12-04",
+   "entry": 270.1099853515625,
+   "units": 0.000370219560264848,
+   "stop": 202.58,
+   "sector": "Healthcare",
+   "rank_at_entry": 26,
+   "score_at_entry": 71.9,
+   "peak": 270.1099853515625,
+   "last": 270.1099853515625
   },
   "MCK": {
    "date": "2026-12-04",
-   "entry": 1069.7900390625,
-   "units": 9.347628632589814e-05,
-   "stop": 802.34,
+   "entry": 1073.800048828125,
+   "units": 9.312720753657392e-05,
+   "stop": 805.35,
    "sector": "Healthcare",
-   "rank_at_entry": 10,
-   "score_at_entry": 70.0,
-   "peak": 1069.7900390625,
-   "last": 1069.7900390625
+   "rank_at_entry": 29,
+   "score_at_entry": 70.5,
+   "peak": 1073.800048828125,
+   "last": 1073.800048828125
   },
-  "LLY": {
+  "PM": {
    "date": "2026-12-04",
-   "entry": 1417.550048828125,
-   "units": 7.054424645018286e-05,
-   "stop": 1063.16,
-   "sector": "Healthcare",
-   "rank_at_entry": 12,
-   "score_at_entry": 69.3,
-   "peak": 1417.550048828125,
-   "last": 1417.550048828125
-  },
-  "GILD": {
-   "date": "2026-12-04",
-   "entry": 174.35000610351562,
-   "units": 0.0005735589131016588,
-   "stop": 130.76,
-   "sector": "Healthcare",
-   "rank_at_entry": 17,
-   "score_at_entry": 64.6,
-   "peak": 174.35000610351562,
-   "last": 174.35000610351562
-  },
-  "DRI": {
-   "date": "2026-12-04",
-   "entry": 242.69000244140625,
-   "units": 0.0004120482879147173,
-   "stop": 182.02,
-   "sector": "Consumer Cyclical",
-   "rank_at_entry": 46,
-   "score_at_entry": 51.8,
-   "peak": 242.69000244140625,
-   "last": 242.69000244140625
+   "entry": 190.6199951171875,
+   "units": 0.0005246039374753052,
+   "stop": 142.96,
+   "sector": "Consumer Defensive",
+   "rank_at_entry": 103,
+   "score_at_entry": 53.7,
+   "peak": 190.6199951171875,
+   "last": 190.6199951171875
   },
   "WMT": {
    "date": "2026-12-04",
-   "entry": 126.73999786376953,
-   "units": 0.0007890168982603909,
-   "stop": 95.05,
+   "entry": 126.76000213623047,
+   "units": 0.0007888923817824555,
+   "stop": 95.07,
    "sector": "Consumer Defensive",
-   "rank_at_entry": 59,
-   "score_at_entry": 47.2,
-   "peak": 126.73999786376953,
-   "last": 126.73999786376953
-  },
-  "KO": {
-   "date": "2026-12-04",
-   "entry": 95.09500122070312,
-   "units": 0.0010515799854496348,
-   "stop": 71.32,
-   "sector": "Consumer Defensive",
-   "rank_at_entry": 67,
-   "score_at_entry": 45.3,
-   "peak": 95.09500122070312,
-   "last": 95.09500122070312
-  },
-  "PH": {
-   "date": "2026-12-04",
-   "entry": 947.969970703125,
-   "units": 0.00010548857357351558,
-   "stop": 710.98,
-   "sector": "Industrials",
-   "rank_at_entry": 47,
-   "score_at_entry": 51.5,
-   "peak": 947.969970703125,
-   "last": 947.969970703125
-  },
-  "AME": {
-   "date": "2026-12-04",
-   "entry": 240.58999633789062,
-   "units": 0.00041564487934717576,
-   "stop": 180.44,
-   "sector": "Industrials",
-   "rank_at_entry": 55,
-   "score_at_entry": 48.2,
-   "peak": 240.58999633789062,
-   "last": 240.58999633789062
-  },
-  "GD": {
-   "date": "2026-12-04",
-   "entry": 377.19500732421875,
-   "units": 0.0002651148558656419,
-   "stop": 282.9,
-   "sector": "Industrials",
-   "rank_at_entry": 66,
-   "score_at_entry": 45.4,
-   "peak": 377.19500732421875,
-   "last": 377.19500732421875
+   "rank_at_entry": 149,
+   "score_at_entry": 46.7,
+   "peak": 126.76000213623047,
+   "last": 126.76000213623047
   }
  },
  "closed": [],
@@ -123,82 +123,82 @@
   {
    "date": "2026-12-04",
    "type": "BUY",
+   "ticker": "INCY",
+   "price": 120.37000274658203,
+   "note": "Sales +15% a year, profit +56%, return on capital 16%; P/E 19 for 40% growth (PEG 0.5): good value; +8% vs the index over 12 months",
+   "sector": "Healthcare"
+  },
+  {
+   "date": "2026-12-04",
+   "type": "BUY",
+   "ticker": "ACGL",
+   "price": 105.36000061035156,
+   "note": "Sales +26% a year, profit +44%, return on equity 19%; P/E 9 for 21% growth (PEG 0.4): good value; +6% vs the index over 12 months",
+   "sector": "Financial Services"
+  },
+  {
+   "date": "2026-12-04",
+   "type": "BUY",
+   "ticker": "PGR",
+   "price": 229.16000366210938,
+   "note": "Sales +21% a year, profit +150%, return on equity 24%; P/E 12 for 40% growth (PEG 0.3): good value; -3% vs the index over 12 months",
+   "sector": "Financial Services"
+  },
+  {
+   "date": "2026-12-04",
+   "type": "BUY",
+   "ticker": "EG",
+   "price": 416.2799987792969,
+   "note": "Sales +13% a year, profit +39%, return on equity 12%; P/E 11 for 25% growth (PEG 0.4): good value; +23% vs the index over 12 months",
+   "sector": "Financial Services"
+  },
+  {
+   "date": "2026-12-04",
+   "type": "BUY",
+   "ticker": "PYPL",
+   "price": 57.5099983215332,
+   "note": "Sales +6% a year, profit +29%, return on equity 20%; P/E 10 for 17% growth (PEG 0.6): good value; -14% vs the index over 12 months",
+   "sector": "Financial Services"
+  },
+  {
+   "date": "2026-12-04",
+   "type": "BUY",
    "ticker": "MRK",
-   "price": 144.77999877929688,
+   "price": 144.55999755859375,
    "note": "Sales +3% a year, profit +8%, return on capital 17%; P/E 20 for 40% growth (PEG 0.5): good value; +38% vs the index over 12 months",
    "sector": "Healthcare"
   },
   {
    "date": "2026-12-04",
    "type": "BUY",
+   "ticker": "CAH",
+   "price": 270.1099853515625,
+   "note": "Sales +7% a year, profit +73%, return on capital 14%; P/E 37 for 40% growth (PEG 0.9): good value; +19% vs the index over 12 months",
+   "sector": "Healthcare"
+  },
+  {
+   "date": "2026-12-04",
+   "type": "BUY",
    "ticker": "MCK",
-   "price": 1069.7900390625,
+   "price": 1073.800048828125,
    "note": "Sales +13% a year, profit +10%, return on capital 34%; P/E 27 for 12% growth (PEG 2.2): fair; +20% vs the index over 12 months",
    "sector": "Healthcare"
   },
   {
    "date": "2026-12-04",
    "type": "BUY",
-   "ticker": "LLY",
-   "price": 1417.550048828125,
-   "note": "Sales +32% a year, profit +49%, return on capital 31%; P/E 61 for 40% growth (PEG 1.5): expensive; +25% vs the index over 12 months",
-   "sector": "Healthcare"
-  },
-  {
-   "date": "2026-12-04",
-   "type": "BUY",
-   "ticker": "GILD",
-   "price": 174.35000610351562,
-   "note": "Sales +3% a year, profit +23%, return on capital 14%; P/E 25 for 23% growth (PEG 1.1): good value; +30% vs the index over 12 months",
-   "sector": "Healthcare"
-  },
-  {
-   "date": "2026-12-04",
-   "type": "BUY",
-   "ticker": "DRI",
-   "price": 242.69000244140625,
-   "note": "Sales +8% a year, profit +7%, return on capital 15%; P/E 23 for 9% growth (PEG 2.7): fair; +21% vs the index over 12 months",
-   "sector": "Consumer Cyclical"
+   "ticker": "PM",
+   "price": 190.6199951171875,
+   "note": "Sales +9% a year, profit +8%, return on capital 35%; P/E 26 for 8% growth (PEG 3.3): expensive; +31% vs the index over 12 months",
+   "sector": "Consumer Defensive"
   },
   {
    "date": "2026-12-04",
    "type": "BUY",
    "ticker": "WMT",
-   "price": 126.73999786376953,
+   "price": 126.76000213623047,
    "note": "Sales +5% a year, profit +23%, return on capital 16%; P/E 46 for 18% growth (PEG 2.6): expensive; +1% vs the index over 12 months",
    "sector": "Consumer Defensive"
-  },
-  {
-   "date": "2026-12-04",
-   "type": "BUY",
-   "ticker": "KO",
-   "price": 95.09500122070312,
-   "note": "Sales +4% a year, profit +11%, return on capital 19%; P/E 31 for 8% growth (PEG 3.7): expensive; +25% vs the index over 12 months",
-   "sector": "Consumer Defensive"
-  },
-  {
-   "date": "2026-12-04",
-   "type": "BUY",
-   "ticker": "PH",
-   "price": 947.969970703125,
-   "note": "Sales +4% a year, profit +21%, return on capital 18%; P/E 33 for 16% growth (PEG 2.1): fair; -8% vs the index over 12 months",
-   "sector": "Industrials"
-  },
-  {
-   "date": "2026-12-04",
-   "type": "BUY",
-   "ticker": "AME",
-   "price": 240.58999633789062,
-   "note": "Sales +6% a year, profit +8%, return on capital 14%; P/E 37 for 11% growth (PEG 3.5): expensive; +6% vs the index over 12 months",
-   "sector": "Industrials"
-  },
-  {
-   "date": "2026-12-04",
-   "type": "BUY",
-   "ticker": "GD",
-   "price": 377.19500732421875,
-   "note": "Sales +10% a year, profit +7%, return on capital 13%; P/E 24 for 8% growth (PEG 2.9): fair; -3% vs the index over 12 months",
-   "sector": "Industrials"
   },
   {
    "date": "2026-12-04",
@@ -229,119 +229,119 @@
    "market_ok": true,
    "kept": [],
    "bought": [
+    "INCY",
+    "ACGL",
+    "PGR",
+    "EG",
+    "PYPL",
     "MRK",
+    "CAH",
     "MCK",
-    "LLY",
-    "GILD",
-    "DRI",
-    "WMT",
-    "KO",
-    "PH",
-    "AME",
-    "GD"
+    "PM",
+    "WMT"
    ],
    "sold": [],
    "empty": 0,
    "note": "",
    "basket": [
     {
+     "ticker": "INCY",
+     "rank": 4,
+     "final": 83.0,
+     "quality": 78.2,
+     "value": 97.4,
+     "tech": 73.5,
+     "sector": "Healthcare",
+     "action": "new"
+    },
+    {
+     "ticker": "ACGL",
+     "rank": 6,
+     "final": 81.2,
+     "quality": 73.6,
+     "value": 99.7,
+     "tech": 72.5,
+     "sector": "Financial Services",
+     "action": "new"
+    },
+    {
+     "ticker": "PGR",
+     "rank": 7,
+     "final": 79.8,
+     "quality": 79.0,
+     "value": 92.0,
+     "tech": 63.7,
+     "sector": "Financial Services",
+     "action": "new"
+    },
+    {
+     "ticker": "EG",
+     "rank": 18,
+     "final": 74.4,
+     "quality": 56.6,
+     "value": 94.9,
+     "tech": 88.3,
+     "sector": "Financial Services",
+     "action": "new"
+    },
+    {
+     "ticker": "PYPL",
+     "rank": 20,
+     "final": 73.4,
+     "quality": 64.1,
+     "value": 96.2,
+     "tech": 62.3,
+     "sector": "Financial Services",
+     "action": "new"
+    },
+    {
      "ticker": "MRK",
-     "rank": 8,
-     "final": 72.0,
+     "rank": 25,
+     "final": 72.4,
      "quality": 51.9,
-     "value": 94.0,
-     "tech": 89.0,
+     "value": 96.1,
+     "tech": 88.0,
+     "sector": "Healthcare",
+     "action": "new"
+    },
+    {
+     "ticker": "CAH",
+     "rank": 26,
+     "final": 71.9,
+     "quality": 67.1,
+     "value": 70.9,
+     "tech": 85.6,
      "sector": "Healthcare",
      "action": "new"
     },
     {
      "ticker": "MCK",
-     "rank": 10,
-     "final": 70.0,
+     "rank": 29,
+     "final": 70.5,
      "quality": 80.9,
-     "value": 39.6,
-     "tech": 88.2,
+     "value": 42.2,
+     "tech": 86.9,
      "sector": "Healthcare",
      "action": "new"
     },
     {
-     "ticker": "LLY",
-     "rank": 12,
-     "final": 69.3,
-     "quality": 86.7,
-     "value": 29.3,
-     "tech": 85.8,
-     "sector": "Healthcare",
-     "action": "new"
-    },
-    {
-     "ticker": "GILD",
-     "rank": 17,
-     "final": 64.6,
-     "quality": 50.9,
-     "value": 71.8,
-     "tech": 88.2,
-     "sector": "Healthcare",
-     "action": "new"
-    },
-    {
-     "ticker": "DRI",
-     "rank": 46,
-     "final": 51.8,
-     "quality": 55.0,
-     "value": 30.4,
-     "tech": 75.8,
-     "sector": "Consumer Cyclical",
+     "ticker": "PM",
+     "rank": 103,
+     "final": 53.7,
+     "quality": 61.9,
+     "value": 18.7,
+     "tech": 85.5,
+     "sector": "Consumer Defensive",
      "action": "new"
     },
     {
      "ticker": "WMT",
-     "rank": 59,
-     "final": 47.2,
+     "rank": 149,
+     "final": 46.7,
      "quality": 62.1,
-     "value": 9.6,
-     "tech": 66.1,
+     "value": 9.7,
+     "tech": 63.9,
      "sector": "Consumer Defensive",
-     "action": "new"
-    },
-    {
-     "ticker": "KO",
-     "rank": 67,
-     "final": 45.3,
-     "quality": 45.9,
-     "value": 14.5,
-     "tech": 89.8,
-     "sector": "Consumer Defensive",
-     "action": "new"
-    },
-    {
-     "ticker": "PH",
-     "rank": 47,
-     "final": 51.5,
-     "quality": 58.2,
-     "value": 38.3,
-     "tech": 54.5,
-     "sector": "Industrials",
-     "action": "new"
-    },
-    {
-     "ticker": "AME",
-     "rank": 55,
-     "final": 48.2,
-     "quality": 60.3,
-     "value": 16.8,
-     "tech": 64.9,
-     "sector": "Industrials",
-     "action": "new"
-    },
-    {
-     "ticker": "GD",
-     "rank": 66,
-     "final": 45.4,
-     "quality": 55.6,
-     "value": 32.3,
-     "tech": 39.3,
-     "sector": "Industrials",
      "action": "new"
     }
    ]
