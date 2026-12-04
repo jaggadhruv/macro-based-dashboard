@@ -27,9 +27,10 @@
 
 <div class="card">
   <h2>The financial gate</h2>
-  <p class="hint">A company is in the pool only if it passes <strong>every</strong> test on three to four
-  years of annual statements. Click a row to see each test with the company's own number. Companies with
-  too little data are not judged and are not in the pool. P/E uses today's price.</p>
+  <p class="hint">Three to four years of annual statements. <strong>Hard</strong> tests (size, no losses,
+  profit growth, return on capital, debt) must all pass. A company may miss up to two <strong>soft</strong>
+  tests (consistency and trend); each miss lowers its quality score. Click a row to see every test with the
+  company's own number. P/E uses today's price.</p>
   <div id="filter" class="chips"></div>
   <div class="scroll"><table id="uni"></table></div>
 </div>
@@ -64,11 +65,13 @@ function paint() {
       <td class="num" data-sort="${u.ret_cap ?? ''}">${pct(u.ret_cap, 0)}</td>
       <td class="num" data-sort="${u.pe ?? ''}">${num(u.pe, 0)}</td>
       <td data-sort="${u.value ?? ''}">${u.in_pool ? valTag(u.value_label) : ''}</td>
-      <td class="sm wrapcell" data-sort="${u.in_pool ? 1 : 0}">${u.in_pool ? '<span class="pos">passes every test</span>'
+      <td class="sm wrapcell" data-sort="${u.in_pool ? 1 : 0}">${u.in_pool ? ((u.soft_misses || []).length
+          ? `<span class="pos">in the pool</span> <span class="muted">(${u.soft_misses.length} soft miss${u.soft_misses.length > 1 ? 'es' : ''})</span>`
+          : '<span class="pos">passes every test</span>')
         : `<span class="${u.kind ? 'neg' : 'muted'}">${esc((u.reasons || [])[0] || '')}${(u.reasons || []).length > 1 ? ` (+${u.reasons.length - 1} more)` : ''}</span>`}</td></tr>
     <tr class="detail" hidden data-for="${i}"><td colspan="9">${(u.checks || []).length
-      ? `<table><thead><tr><th>Test</th><th class="num">This company</th><th>Required</th><th></th></tr></thead><tbody>` +
-        u.checks.map(c => `<tr><td>${esc(c[0])}</td><td class="num">${esc(c[1])}</td><td class="muted">${esc(c[3])}</td>
+      ? `<table><thead><tr><th>Test</th><th>Kind</th><th class="num">This company</th><th>Required</th><th></th></tr></thead><tbody>` +
+        u.checks.map(c => `<tr><td>${esc(c[0])}</td><td class="sm ${c[4] ? '' : 'muted'}">${c[4] ? 'hard' : 'soft'}</td><td class="num">${esc(c[1])}</td><td class="muted">${esc(c[3])}</td>
           <td>${c[2] == null ? '<span class="muted">no data</span>' : c[2] ? '<span class="pos">pass</span>' : '<span class="neg"><strong>fail</strong></span>'}</td></tr>`).join('') +
         `</tbody></table><p class="sm muted" style="margin:0 0 10px 16px">${u.years} years of statements, latest ${dfmt(u.as_of)}${u.kind === 'financial' ? ' · judged as a bank or lender' : ''}</p>`
       : `<p class="sm muted" style="margin:10px 16px">${esc((u.reasons || []).join('; '))}</p>`}</td></tr>`).join('') + '</tbody>';

@@ -54,10 +54,23 @@
   <div class="scroll"><table id="runners"></table></div>
 </div>
 
-<div class="card" id="blocked-card">
-  <h2>Strong companies left out, and why</h2>
-  <p class="hint">Highest quality scores that pass the financial gate but are not bought this month.</p>
-  <div class="scroll"><table id="blocked"></table></div>
+<div class="card" id="near-card">
+  <h2>Missed by one test</h2>
+  <p class="hint">Companies that passed everything except one gate, best score first. Not bought by the
+  tool, but worth a look for your own research: the reason shows exactly what is missing. If the same
+  gate keeps blocking many good names, that gate may be too strict.</p>
+  <div class="scroll"><table id="near"></table></div>
+</div>
+
+<div class="card" id="funnel-card">
+  <h2>How the list narrowed</h2>
+  <p class="hint">Each gate in order, and how many companies it removed. If one gate removes most of the
+  list every month, that is where the rules are tight.</p>
+  <div id="funnel"></div>
+  <div class="actbox" style="margin-top:14px">
+    <div class="act keep"><h3>Most common financial-gate failures</h3><div id="fin-k"></div></div>
+    <div class="act keep"><h3>Why pool companies were not holding up</h3><div id="trend-k"></div></div>
+  </div>
 </div>
 
 <footer>
@@ -156,6 +169,20 @@ function smallTable(id, rows, last) {
   makeSortable(el);
 }
 
+function renderFunnel() {
+  const f = D.funnel || [], top = f.length ? f[0].left : 1;
+  document.getElementById('funnel').innerHTML = f.map(s => `<div class="fn">
+      <span class="fl">${esc(s.step)}</span>
+      <span class="fb"><i style="width:${(s.left / top * 100).toFixed(1)}%"></i></span>
+      <span class="fv"><strong>${s.left}</strong>${s.removed ? ` <span class="muted">(−${s.removed})</span>` : ''}</span></div>`).join('') +
+    `<div class="fn"><span class="fl"><strong>In the basket</strong></span><span class="fb"><i class="fin" style="width:${(D.basket.length / top * 100).toFixed(1)}%"></i></span>
+      <span class="fv"><strong>${D.basket.length}</strong> <span class="muted">of ${D.config.n_positions}</span></span></div>`;
+  const kl = (id, rows) => document.getElementById(id).innerHTML = rows && rows.length
+    ? '<ul>' + rows.map(([k, v]) => `<li>${esc(k)} <span class="muted">(${v})</span></li>`).join('') + '</ul>'
+    : '<p class="sm muted">none</p>';
+  kl('fin-k', D.fin_killers); kl('trend-k', D.trend_killers);
+}
+
 async function render() {
   D = await loadMarket(market);
   stamp(D);
@@ -168,13 +195,14 @@ async function render() {
   capEl.oninput = () => { store.set('capital-' + market, capEl.value); renderBasket(); };
   renderHeadline(); renderActions(); renderBasket();
   smallTable('runners', D.runners_up || [], ['Why it ranks', x => x.why || '']);
-  smallTable('blocked', D.blocked || [], ['Why not bought', x => x.block || '']);
+  smallTable('near', D.near_miss || [], ['The one test it missed', x => x.block || '']);
+  renderFunnel();
 }
 marketChips(() => render().catch(showErr));
 function showErr(e) {
   document.getElementById('stamp').textContent = 'No data loaded';
   ['headline', 'actions', 'regime'].forEach(i => document.getElementById(i).innerHTML = '');
-  ['runners-card', 'blocked-card'].forEach(i => document.getElementById(i).style.display = 'none');
+  ['runners-card', 'near-card', 'funnel-card'].forEach(i => document.getElementById(i).style.display = 'none');
   document.getElementById('basket').innerHTML = `<tbody><tr><td>${failureHtml(e, market)}</td></tr></tbody>`;
 }
 render().catch(showErr);

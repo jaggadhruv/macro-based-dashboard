@@ -165,13 +165,13 @@ def process_market(market: str, args) -> bool:
     print("  [2/6] Sectors and technical state")
     sub = lambda f: ohlcv[f][[t for t in live if t in ohlcv[f].columns]] if f in ohlcv else None
     frames = B.tech_frames(close[live], sub("High"), sub("Low"))
-    tech = B.tech_at(frames, as_of_ts)
     if bench is not None and len(bench) > 260:
         b3 = float(bench.iloc[-1] / bench.iloc[-64] - 1)
         b6 = float(bench.iloc[-1] / bench.iloc[-127] - 1)
         b12 = float(bench.iloc[-22] / bench.iloc[-253] - 1)
     else:
         b3 = b6 = b12 = 0.0
+    tech = B.tech_at(frames, as_of_ts, b6)
     reg = regime(bench, BENCH_NAME[market])
     sec = B.sector_scores(tech, sector_live, b3, b6)
     zones = sec["zone"].to_dict() if not sec.empty else {}
@@ -202,7 +202,11 @@ def process_market(market: str, args) -> bool:
     pe = {t: VAL.pe_now(recs.get(t), px_now.get(t)) for t in judged}
     sec_pe = VAL.sector_medians(pe, {t: sector_of[t] for t in judged})
 
-    need = sorted(set(passed) | set(held))
+    # Companies that missed the financial gate by a single test are scored too,
+    # so the page can show them as "missed by one test".
+    near_fin = [t for t in judged if not fa[t]["passed"] and len(fa[t]["reasons"]) == 1
+                and not fa[t]["reasons"][0].startswith("too little data")]
+    need = sorted(set(passed) | set(held) | set(near_fin))
     fwd, val = {}, {}
     for t in need:
         f = fetch_forward(t, price=px_now.get(t), cache_only=args.offline)
@@ -224,27 +228,28 @@ def process_market(market: str, args) -> bool:
                      "r6_rel": tr["r6"] - b6, "ext": tr["ext"]})
     ranked = B.score(pd.DataFrame(rows).set_index("ticker")) if rows else pd.DataFrame()
 
-    buy_ok, buy_block, hold_ok, hold_block = {}, {}, {}, {}
+    buy_ok, buy_block, blocks_of, hold_ok, hold_block = {}, {}, {}, {}, {}
     for t in ranked.index:
         tr, a, v, f = tech.loc[t], fa[t], val[t], fwd[t]
         avoid = zones.get(sector_of[t]) == "avoid"
         b = []
         if not a["passed"]:
-            b.append("fails the financial gate: " + ("; ".join(a["reasons"][:2]) or "no data"))
+            b.append("financial gate: " + ("; ".join(a["reasons"][:2]) or "no data"))
         if not bool(tr["trend_ok"]):
-            b.append("falling: " + B.trend_reason(tr))
+            b.append("not holding up: " + B.trend_reason(tr))
         if f["fwd_reject"]:
             b.append("analysts: " + f["fwd_reject"])
         if v["exclude"]:
             b.append(v["exclude"])
         if avoid:
             b.append("sector in the avoid zone")
-        buy_ok[t], buy_block[t] = not b, "; ".join(b)
+        buy_ok[t], buy_block[t], blocks_of[t] = not b, "; ".join(b), b
         h = []
         if a["kind"] is not None and not a["passed"]:   # judged and failed; a data gap never sells
             h.append("no longer passes the financial gate: " + "; ".join(a["reasons"][:2]))
         if not bool(tr["hold_ok"]):
-            h.append(f"closed {abs(tr['dist200']):.0%} below its 200-day average")
+            h.append(f"closed {abs(tr['dist200']):.0%} below its 200-day average "
+                     f"(limit {1 - C['hold_trend']:.0%})")
         if f["fwd_reject"]:
             h.append("analysts: " + f["fwd_reject"])
         if avoid:
@@ -362,15 +367,44 @@ def process_market(market: str, args) -> bool:
             runners.append(detail(t))
             if len(runners) >= 10:
                 break
-    blocked = []
-    for t in sorted(passed, key=lambda x: -(fa[x]["score"] or 0)):
-        if t in book["open"] or (len(ranked) and t in ranked.index and bool(ranked.loc[t, "buy_ok"])):
-            continue
-        d = detail(t)
-        d["block"] = buy_block.get(t) or ("not enough price history" if t not in ranked.index else "")
-        blocked.append(d)
-        if len(blocked) >= 12:
-            break
+    near = []
+    if len(ranked):
+        for t in ranked.index:
+            if t in book["open"] or len(blocks_of.get(t, [])) != 1:
+                continue
+            d = detail(t)
+            d["block"] = blocks_of[t][0]
+            near.append(d)
+            if len(near) >= 15:
+                break
+
+    # ---- funnel: how many companies each gate removes, in order
+    funnel, left = [], [t for t in tickers]
+    def step(label, keep_fn):
+        nonlocal left
+        out = [t for t in left if not keep_fn(t)]
+        left = [t for t in left if keep_fn(t)]
+        funnel.append({"step": label, "left": len(left), "removed": len(out)})
+    step("Universe", lambda t: True)
+    step("Has a year of prices", lambda t: t in tech.index and bool(tech.loc[t, "has_history"]))
+    step("Usable statements", lambda t: fa[t]["kind"] is not None)
+    step("Financial gate", lambda t: fa[t]["passed"])
+    step("Holding up vs the index", lambda t: bool(tech.loc[t, "trend_ok"]))
+    step("Analysts not cutting", lambda t: not fwd.get(t, {}).get("fwd_reject"))
+    step("Not priced for perfection", lambda t: not val.get(t, {}).get("exclude"))
+    step("Sector not in avoid zone", lambda t: zones.get(sector_of[t]) != "avoid")
+    killers = {}
+    for t in judged:
+        for r in fa[t]["reasons"]:
+            k = r.split(":")[0] if not r.startswith("missed") else "Missed 3+ softer tests"
+            killers[k] = killers.get(k, 0) + 1
+    trend_why = {}
+    for t in passed:
+        if t in tech.index and bool(tech.loc[t, "has_history"]) and not bool(tech.loc[t, "trend_ok"]):
+            k = B.trend_reason(tech.loc[t]).split(" by ")[0]
+            k = ("below its 200-day average" if "200-day" in k else
+                 "far below its 52-week high" if "52-week high" in k else k)
+            trend_why[k] = trend_why.get(k, 0) + 1
 
     since = [e for e in book["events"] if last and e["date"] > last["date"] and e["type"] == "SELL"]
     universe = []
@@ -383,9 +417,10 @@ def process_market(market: str, args) -> bool:
                          "pe": pe.get(t), "value": val.get(t, {}).get("value"),
                          "value_label": val.get(t, {}).get("label"),
                          "in_basket": t in book["open"], "reasons": a["reasons"],
+                         "soft_misses": a.get("soft_misses", []),
                          "years": a["years"], "as_of": a["as_of"], "stale": a["stale"],
-                         "checks": [[c["name"], fund._fmt(c["value"], c["fmt"]), c["ok"], c["need"]]
-                                    for c in a["checks"]]})
+                         "checks": [[c["name"], fund._fmt(c["value"], c["fmt"]), c["ok"], c["need"],
+                                     c.get("hard", False)] for c in a["checks"]]})
 
     sectors = [{"sector": s, "rank": int(r["rank"]), "score": r["score"], "zone": r["zone"],
                 "reason": r["reason"], "rs_6m": r["rs_6m"], "rs_3m": r["rs_3m"],
@@ -409,7 +444,10 @@ def process_market(market: str, args) -> bool:
                    "held": len(book["open"])},
         "review": last, "review_ran_today": review is not None, "next_review": nxt,
         "basket": basket, "cash": round(book["cash"] / nav, 4) if nav else None,
-        "since_review": since, "runners_up": runners, "blocked": blocked,
+        "since_review": since, "runners_up": runners, "near_miss": near,
+        "funnel": funnel,
+        "fin_killers": sorted(([k, v] for k, v in killers.items()), key=lambda x: -x[1])[:8],
+        "trend_killers": sorted(([k, v] for k, v in trend_why.items()), key=lambda x: -x[1]),
         "stats": bookmod.stats(book), "weeks": book["weeks"], "reviews": book["reviews"],
         "events": list(reversed(book["events"])), "closed": book["closed"],
         "sectors": sectors, "universe": universe,

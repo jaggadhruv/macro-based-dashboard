@@ -59,7 +59,7 @@ CACHE = Path(__file__).resolve().parent.parent / "data" / "forward"
 CACHE.mkdir(parents=True, exist_ok=True)
 
 REJECT = {
-    "max_cut_90d": -0.05,        # estimate cut beyond 5% in 90 days
+    "max_cut_90d": -0.07,        # estimate cut of 7% or more in 30-90 days
     "net_down_revisions": 3,     # cutters outnumber raisers by this many
     "min_fwd_growth": -0.15,
 }

@@ -103,10 +103,10 @@ def run(close: pd.DataFrame, high: pd.DataFrame | None, low: pd.DataFrame | None
                     del pos[t]
                     stops += 1
 
-        tech = B.tech_at(f, d)
         b = bench.loc[:d]
         b3 = float(b.iloc[-1] / b.iloc[-64] - 1)
         b6 = float(b.iloc[-1] / b.iloc[-127] - 1)
+        tech = B.tech_at(f, d, b6)
         sec = B.sector_scores(tech, sector_of, b3, b6)
         zones = sec["zone"].to_dict() if not sec.empty else {}
         if not use_sectors:
@@ -126,7 +126,7 @@ def run(close: pd.DataFrame, high: pd.DataFrame | None, low: pd.DataFrame | None
         ranked["buy_ok"] = t_ok["trend_ok"].reindex(ranked.index).fillna(False).astype(bool)
         av = ranked["sector"].map(lambda s: zones.get(s) == "avoid")
         ranked["hold_ok"] = t_ok["hold_ok"].reindex(ranked.index).fillna(False).astype(bool) & ~av
-        ranked["hold_block"] = np.where(av, "sector in avoid zone", "below 95% of its 200-day average")
+        ranked["hold_block"] = np.where(av, "sector in avoid zone", "below 92% of its 200-day average")
         ranked["buy_block"] = ""
 
         dec = B.rebalance(ranked, pos, zones, order, market_ok, ds)

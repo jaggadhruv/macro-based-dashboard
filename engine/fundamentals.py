@@ -6,22 +6,22 @@ to four years of annual statements, not one, because one good year proves
 little: a business can post a strong year on a one-off and be ordinary again
 the next.
 
-Every check below is a hard gate. A company that fails any one of them is out,
-however good its chart looks.
+Two kinds of test:
 
-  Non-financial companies
-    size             large enough to trade and to survive a bad year
-    revenue growth   3-year compound growth, and up in most years
-    profit growth    3-year compound growth, no loss in any year,
-                     latest year not sharply down
-    return on capital  average and latest ROCE above the cost of capital
-    debt             net debt against operating profit, interest cover
-    cash conversion  profit actually turning into operating cash
-    dilution         not funding itself by issuing shares
-    margin           operating margin not collapsing
+  HARD   core quality. Every one must pass, and missing data counts as a fail.
+           size, no loss in any year, 3-year profit growth, average return on
+           capital (return on equity for banks), and for non-banks net debt and
+           interest cover
+  SOFT   consistency and trend. A company may miss up to 2 of these; each miss
+         costs 6 points of quality score, so it ranks lower but is not thrown
+         out for one ordinary year.
+           3-year sales growth, sales up in most years, profit up in most years,
+           latest-year profit not falling sharply, latest return on capital,
+           cash conversion, share dilution, operating margin
 
-  Banks and lenders (debt and cash-flow ratios mean nothing for a bank)
-    size, revenue growth, profit growth, no losses, return on equity
+  An earlier version made all 14 tests hard. Each one was reasonable, but
+  together they removed 80-90% of companies, including good businesses that
+  had one slow year of cash flow or one margin dip.
 
   Limit, stated plainly: Yahoo does not publish bad-loan ratios, so asset
   quality of banks is NOT checked here.
@@ -51,13 +51,14 @@ STATE = Path(__file__).resolve().parent.parent / "state"
 STATE.mkdir(exist_ok=True)
 
 THRESHOLDS = {
-    "india": dict(mcap=5e10, mcap_label="Rs 5,000 cr", rev_cagr=0.10, ni_cagr=0.10,
-                  roce_avg=0.15, roce_last=0.12, roe_avg=0.14, roe_last=0.12),
-    "us": dict(mcap=5e9, mcap_label="$5 bn", rev_cagr=0.07, ni_cagr=0.07,
-               roce_avg=0.12, roce_last=0.10, roe_avg=0.12, roe_last=0.10),
+    "india": dict(mcap=5e10, mcap_label="Rs 5,000 cr", rev_cagr=0.10, ni_cagr=0.08,
+                  roce_avg=0.15, roce_last=0.12, roe_avg=0.13, roe_last=0.11),
+    "us": dict(mcap=5e9, mcap_label="$5 bn", rev_cagr=0.06, ni_cagr=0.06,
+               roce_avg=0.12, roce_last=0.10, roe_avg=0.11, roe_last=0.09),
 }
-COMMON = dict(nd_ebitda=2.5, int_cover=4.0, cash_conv=0.70, dilution=0.04,
-              margin_drop=0.04, ni_latest_drop=-0.10, min_years=3)
+COMMON = dict(nd_ebitda=3.0, int_cover=3.0, cash_conv=0.60, dilution=0.05,
+              margin_drop=0.04, ni_latest_drop=-0.15, min_years=3,
+              max_soft_misses=2, soft_penalty=6.0)
 
 REFRESH_DAYS = 45          # statements change at most quarterly
 MAX_FETCH_FAILS = 8        # consecutive failures before giving up for this run
@@ -273,9 +274,9 @@ def evaluate(rec: dict | None, market: str, theme: str | None = None) -> dict:
     out["kind"] = "financial" if fin else "company"
     checks, m = [], {}
 
-    def add(name, value, ok, need, fmt="pct"):
+    def add(name, value, ok, need, fmt="pct", hard=False):
         checks.append({"name": name, "value": value, "ok": None if value is None else bool(ok),
-                       "need": need, "fmt": fmt})
+                       "need": need, "fmt": fmt, "hard": hard})
 
     def get(key, i=0):
         v = r.get(key) or []
@@ -284,8 +285,11 @@ def evaluate(rec: dict | None, market: str, theme: str | None = None) -> dict:
     # ---- size
     mc = rec.get("market_cap")
     m["market_cap"] = mc
+    if mc is None and get("shares") and rec.get("price_at_fetch"):
+        mc = get("shares") * rec["price_at_fetch"]
+        m["market_cap"] = mc
     add("Size", mc, mc is not None and mc >= th["mcap"], f"at least {th['mcap_label']}",
-        "cap_in" if market == "india" else "cap_us")
+        "cap_in" if market == "india" else "cap_us", hard=True)
 
     # ---- revenue
     m["rev_cagr"] = _cagr(rev[0], rev[k], k)
@@ -301,10 +305,10 @@ def evaluate(rec: dict | None, market: str, theme: str | None = None) -> dict:
     m["ni_cagr"] = _cagr(ni[0], ni[k], k)
     m["ni_up"] = sum(1 for i in range(k) if ni[i] > ni[i + 1])
     m["ni_latest"] = (ni[0] / ni[1] - 1.0) if ni[1] and ni[1] > 0 else None
-    add("Loss-making years", loss_years, loss_years == 0, "none", "int")
+    add("Loss-making years", loss_years, loss_years == 0, "none", "int", hard=True)
     add(f"Profit growth ({k}y a year)", m["ni_cagr"],
         m["ni_cagr"] is not None and m["ni_cagr"] >= th["ni_cagr"],
-        f"at least {th['ni_cagr']:.0%}")
+        f"at least {th['ni_cagr']:.0%}", hard=True)
     add("Profit up, years", m["ni_up"], m["ni_up"] >= max(k - 1, 1),
         f"at least {max(k - 1, 1)} of {k}", "int")
     add("Latest-year profit change", m["ni_latest"],
@@ -318,11 +322,11 @@ def evaluate(rec: dict | None, market: str, theme: str | None = None) -> dict:
         m["roe_last"] = roes[0] if roes else None
         add("Return on equity, average", m["roe_avg"],
             m["roe_avg"] is not None and m["roe_avg"] >= th["roe_avg"],
-            f"at least {th['roe_avg']:.0%}")
+            f"at least {th['roe_avg']:.0%}", hard=True)
         add("Return on equity, latest", m["roe_last"],
             m["roe_last"] is not None and m["roe_last"] >= th["roe_last"],
             f"at least {th['roe_last']:.0%}")
-        returns_for_score, required = m["roe_avg"], 7
+        returns_for_score = m["roe_avg"]
     else:
         roces = []
         for i in range(n):
@@ -337,7 +341,7 @@ def evaluate(rec: dict | None, market: str, theme: str | None = None) -> dict:
         m["roce_last"] = roces[0] if roces else None
         add("Return on capital, average", m["roce_avg"],
             m["roce_avg"] is not None and m["roce_avg"] >= th["roce_avg"],
-            f"at least {th['roce_avg']:.0%}")
+            f"at least {th['roce_avg']:.0%}", hard=True)
         add("Return on capital, latest", m["roce_last"],
             m["roce_last"] is not None and m["roce_last"] >= th["roce_last"],
             f"at least {th['roce_last']:.0%}")
@@ -351,14 +355,14 @@ def evaluate(rec: dict | None, market: str, theme: str | None = None) -> dict:
             m["nd_ebitda"] = None
         add("Net debt / operating profit", m["nd_ebitda"],
             m["nd_ebitda"] is not None and m["nd_ebitda"] <= th["nd_ebitda"],
-            f"at most {th['nd_ebitda']:.1f}x", "x")
+            f"at most {th['nd_ebitda']:.1f}x", "x", hard=True)
 
         e0, intr = get("ebit"), get("interest")
         net_cash = m["nd_ebitda"] == 0.0
         m["int_cover"] = (e0 / abs(intr)) if (e0 is not None and intr) else None
         if m["int_cover"] is not None and not net_cash:
             add("Interest cover", m["int_cover"], m["int_cover"] >= th["int_cover"],
-                f"at least {th['int_cover']:.0f}x", "x")
+                f"at least {th['int_cover']:.0f}x", "x", hard=True)
 
         pairs = [(get("cfo", i), ni[i]) for i in range(min(3, n)) if get("cfo", i) is not None]
         tot_ni = sum(p[1] for p in pairs)
@@ -381,18 +385,29 @@ def evaluate(rec: dict | None, market: str, theme: str | None = None) -> dict:
             add("Operating margin vs its own average", m["margin_change"],
                 m["margin_change"] >= -th["margin_drop"],
                 f"not more than {th['margin_drop'] * 100:.0f} points lower", "pts")
-        returns_for_score, required = (m["roce_avg"], 9)
+        returns_for_score = m["roce_avg"]
 
     out["checks"], out["metrics"] = checks, m
-    evaluated = [c for c in checks if c["ok"] is not None]
-    failed = [c for c in evaluated if not c["ok"]]
+    must = {"Size", "Loss-making years", "Return on capital, average", "Return on equity, average"}
+    hard_fail = [c for c in checks if c["hard"] and c["ok"] is False]
+    hard_missing = [c for c in checks if c["hard"] and c["ok"] is None
+                    and (c["name"] in must or c["name"].startswith("Profit growth"))]
+    soft_miss = [c for c in checks if not c["hard"] and c["ok"] is False]
     missing = [c["name"] for c in checks if c["ok"] is None]
 
-    reasons = [f"{c['name']}: {_fmt(c['value'], c['fmt'])} (need {c['need']})" for c in failed]
-    if len(evaluated) < required:
-        reasons.append("too little data to judge: missing " + ", ".join(missing[:4]))
+    reasons = [f"{c['name']}: {_fmt(c['value'], c['fmt'])} (need {c['need']})" for c in hard_fail]
+    if hard_missing:
+        reasons.append("too little data to judge: missing " +
+                       ", ".join(c["name"] for c in hard_missing))
+    if len(soft_miss) > th["max_soft_misses"]:
+        reasons.append(f"missed {len(soft_miss)} of the softer tests (at most "
+                       f"{th['max_soft_misses']} allowed): " +
+                       "; ".join(f"{c['name']} {_fmt(c['value'], c['fmt'])}" for c in soft_miss))
     out["reasons"] = reasons
     out["missing"] = missing
+    out["soft_misses"] = [f"{c['name']}: {_fmt(c['value'], c['fmt'])} (want {c['need']})"
+                          for c in soft_miss]
+    out["hard_fails"] = len(hard_fail) + len(hard_missing)
     out["passed"] = not reasons
 
     # ---- score: ranks companies inside the pool
@@ -406,7 +421,8 @@ def evaluate(rec: dict | None, market: str, theme: str | None = None) -> dict:
     out["score"] = round(0.30 * growth + 0.30 * ret
                          + 0.15 * (50.0 if cashs is None else cashs)
                          + 0.10 * (50.0 if lev is None else lev)
-                         + 0.15 * cons, 1)
+                         + 0.15 * cons
+                         - th["soft_penalty"] * len(soft_miss), 1)
     return out
 
 

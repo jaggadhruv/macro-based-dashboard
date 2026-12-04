@@ -30,26 +30,32 @@ lost.
 
 ### Step 1. The financial gate (which companies may be bought at all)
 
-Three to four years of annual statements. A company must pass **every** test.
+Three to four years of annual statements. **Hard tests must all pass.** A company may miss
+**up to two soft tests**, and each miss lowers its quality score by 6 points.
 
-| Test | India | US |
-|---|---|---|
-| Size | at least Rs 5,000 cr | at least $5 bn |
-| Sales growth, 3 years, per year | 10% | 7% |
-| Sales up in | 2 of 3 years | same |
-| Profit growth, 3 years, per year | 10% | 7% |
-| Profit up in | 2 of 3 years | same |
-| Loss-making years | none | none |
-| Latest-year profit | not down more than 10% | same |
-| Return on capital, average / latest | 15% / 12% | 12% / 10% |
-| Net debt to operating profit | at most 2.5x | same |
-| Interest cover (if it has net debt) | at least 4x | same |
-| Cash from operations vs profit | at least 70% | same |
-| Share count growth per year | at most 4% | same |
-| Operating margin | not more than 4 points under its own average | same |
+| Test | Kind | India | US |
+|---|---|---|---|
+| Size | hard | at least Rs 5,000 cr | at least $5 bn |
+| Loss-making years | hard | none | none |
+| Profit growth, 3 years, per year | hard | 8% | 6% |
+| Return on capital, average | hard | 15% | 12% |
+| Net debt to operating profit | hard | at most 3x | same |
+| Interest cover (if it has net debt) | hard | at least 3x | same |
+| Sales growth, 3 years, per year | soft | 10% | 6% |
+| Sales up in | soft | 2 of 3 years | same |
+| Profit up in | soft | 2 of 3 years | same |
+| Latest-year profit | soft | not down more than 15% | same |
+| Return on capital, latest | soft | 12% | 10% |
+| Cash from operations vs profit | soft | at least 60% | same |
+| Share count growth per year | soft | at most 5% | same |
+| Operating margin | soft | not more than 4 points under its own average | same |
 
-Banks are judged on size, growth, no losses and return on equity: 14% average in India,
-12% in the US. The **Quality pool** page shows every test with each company's own number.
+Banks: size, no losses, profit growth and average return on equity (13% India, 11% US)
+are hard. Sales growth, sales and profit consistency, and latest return on equity are soft.
+
+Why two kinds: when all 14 tests were hard, about 80-90% of companies failed, including
+good businesses with one slow year of cash flow or one margin dip. The hard tests are the
+quality you asked to keep. The soft ones now cost points instead of excluding a company.
 
 ### Step 2. The score (how they are ranked)
 
@@ -78,12 +84,19 @@ above their 20-day average.
 ### Step 3. Gates for a new buy (all must pass)
 
 - passes the financial gate
-- **not falling**: above a rising 200-day average, within 25% of its 52-week high, up over
-  six months, no new 52-week low in six months
-- analysts are not cutting earnings estimates by more than 5%
+- **holding up against the index**:
+  - price at least 97% of its 200-day average
+  - no more than 30% below its 52-week high
+  - 6-month return no worse than the index's minus 5 points
+  - no new 52-week low in the last 3 months
+- analysts are not cutting earnings estimates by 7% or more
 - not priced for perfection
 - its sector is not in the avoid zone
-- the market index is not in a downtrend (below a *falling* 200-day average)
+
+"Holding up" is relative on purpose. In a falling market, a stock down 8% while the index is
+down 12% is showing strength. The earlier rule required an absolute rise and a rising
+200-day average, which in a correction removed almost everything, including the strongest
+names.
 
 ### Step 4. Filling the basket
 
@@ -92,6 +105,10 @@ above their 20-day average.
 - **10 positions at most, 4 per sector at most.**
 - If fewer than 10 companies pass, the rest stays in cash. It never buys a weak name to
   fill a slot.
+- **Weak market** (index below a *falling* 200-day average): the basket is capped at **5**
+  positions, and new buys come only from the leading sectors. Earlier it bought nothing at
+  all in a weak market. Now it buys the strongest names and holds more cash. The cap is
+  `weak_market_max` in `engine/basket.py`.
 
 ---
 
@@ -100,7 +117,7 @@ above their 20-day average.
 **At the monthly review**, if any of these is true:
 
 - it no longer passes the financial gate on fresh statements
-- it closed more than 5% below its 200-day average
+- it closed more than 8% below its 200-day average
 - analysts are cutting its estimates
 - its sector moved to the avoid zone
 - it has been held for **6 months or more** and fell into the bottom half of the ranking
@@ -114,6 +131,21 @@ The rules to stay in are deliberately looser than the rules to get in. If they w
 same, a stock sitting near the line would be bought and sold every month. In testing, a
 tight rank rule replaced 6 of 10 names a month. The current rules replace about one a
 month, an average hold of 9 to 11 months.
+
+---
+
+## If the basket looks thin
+
+The Basket page has two sections for this:
+
+- **Missed by one test** lists companies that passed everything except one gate, with the
+  gate named. These are good candidates for your own research.
+- **How the list narrowed** shows how many companies each gate removed this month, and the
+  most common reasons.
+
+If one gate removes most of the list month after month, that gate is too strict for this
+market. Change its number at the top of the file named in the last section, then check the
+backtest. Don't loosen the hard financial tests: they are what keeps quality high.
 
 ---
 

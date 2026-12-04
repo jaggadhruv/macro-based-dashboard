@@ -25,11 +25,26 @@ BETWEEN MONTHS
   with your broker) can sell.
 
 GATES FOR A NEW BUY        all must pass
-  financial gate, not falling (6-point trend test), analysts not cutting
-  estimates, not "priced for perfection", market not in a downtrend.
+  financial gate; HOLDING UP (below); analysts not cutting estimates by 7% or
+  more; not "priced for perfection"; sector not in the avoid zone.
+
+  HOLDING UP is judged against the index, not in absolute terms, so in a weak
+  market a stock that falls less than the market still qualifies:
+    - price at or above 97% of its 200-day average
+    - no more than 30% below its 52-week high
+    - 6-month return no worse than the index's minus 5 points
+    - no new 52-week low in the last 3 months
+  An earlier version demanded an absolute rise over 6 months, a price above
+  the 50-day average and a rising 200-day average. In a correction that threw
+  out most good companies, including the ones holding up best.
+
+WEAK MARKET
+  When the index is below a falling 200-day average, the basket is capped at
+  5 positions and new buys come only from leading sectors. It still buys the
+  strongest names; it just holds more cash.
 
 HOLD RULES                 any failure sells at the next monthly review
-  financial gate, close above 95% of the 200-day average, analysts not
+  financial gate, close above 92% of the 200-day average, analysts not
   cutting estimates, sector not in the avoid zone; and, after 6 months held,
   rank within the top half of eligible companies.
 
@@ -47,7 +62,11 @@ CFG = dict(
     hold_top_frac=0.5,        # keep while in the top half of eligible companies
     hold_top_min=20,          # ...or the top 20, whichever is larger
     rank_sell_after_days=182, # a slipping rank cannot sell anything held under 6 months
-    crash_stop=0.25, hold_trend=0.95,
+    crash_stop=0.25, hold_trend=0.92,
+    entry_trend=0.97,          # price at least 97% of its 200-day average
+    max_dd_high=0.30,          # at most 30% below the 52-week high
+    min_rel_6m=-0.05,          # 6-month return no worse than index - 5 points
+    weak_market_max=5,         # basket cap while the index is in a downtrend
     w_quality=0.50, w_value=0.30, w_tech=0.20,
     buy_up_to=0.05,           # do not chase more than 5% above the review price
 )
@@ -66,8 +85,8 @@ def tech_frames(close: pd.DataFrame, high: pd.DataFrame | None = None,
     f["ma50_prev"] = f["ma50"].shift(12)
     f["ma200_prev"] = f["ma200"].shift(21)
     f["hi52"] = c.rolling(252, min_periods=252).max()
-    f["lo_recent"] = c.rolling(126, min_periods=126).min()
-    f["lo_older"] = c.shift(126).rolling(126, min_periods=126).min()
+    f["lo_recent"] = c.rolling(63, min_periods=63).min()
+    f["lo_older"] = c.shift(63).rolling(189, min_periods=189).min()
     f["r3"] = c / c.shift(63) - 1
     f["r6"] = c / c.shift(126) - 1
     f["r12_1"] = c.shift(21) / c.shift(252) - 1     # 12 months, skipping the last one
@@ -81,8 +100,9 @@ def tech_frames(close: pd.DataFrame, high: pd.DataFrame | None = None,
     return f
 
 
-def tech_at(f: dict, date) -> pd.DataFrame:
-    """Technical state of every ticker on one date."""
+def tech_at(f: dict, date, bench_r6: float | None = None) -> pd.DataFrame:
+    """Technical state of every ticker on one date. bench_r6 is the index's
+    6-month return, for the relative test."""
     i = f["close"].index.get_indexer([pd.Timestamp(date)], method="pad")[0]
     row = {k: v.iloc[i] for k, v in f.items()}
     d = pd.DataFrame(row)
@@ -90,12 +110,13 @@ def tech_at(f: dict, date) -> pd.DataFrame:
     d["dd_high"] = px / d["hi52"] - 1
     d["ext"] = (px - d["ma20"]) / d["atr"].replace(0, np.nan)
     d["dist200"] = px / d["ma200"] - 1
-    # "Not falling": six checks, all required.
+    d["rel6"] = d["r6"] - (bench_r6 or 0.0)
+    # "Holding up": four checks, all required.
     d["trend_ok"] = (
-        (px > d["ma200"]) & (d["ma200"] > d["ma200_prev"])
-        & (d["dd_high"] >= -0.25) & (d["r6"] > 0) & (d["r3"] > -0.08)
+        (px >= d["ma200"] * CFG["entry_trend"])
+        & (d["dd_high"] >= -CFG["max_dd_high"])
+        & (d["rel6"] >= CFG["min_rel_6m"])
         & (d["lo_recent"] > d["lo_older"])
-        & ((px >= d["ma50"]) | ((px >= d["ma50"] * 0.96) & (d["ma50"] > d["ma50_prev"])))
     )
     d["hold_ok"] = px > d["ma200"] * CFG["hold_trend"]
     d["has_history"] = d["ma200"].notna() & d["r12_1"].notna()
@@ -103,19 +124,13 @@ def tech_at(f: dict, date) -> pd.DataFrame:
 
 
 def trend_reason(r: pd.Series) -> str:
-    if r.get("close", np.nan) <= r.get("ma200", np.nan):
-        return "below its 200-day average"
-    if r.get("ma200", 0) <= r.get("ma200_prev", 0):
-        return "200-day average is falling"
-    if r.get("dd_high", 0) < -0.25:
+    if r.get("close", np.nan) < r.get("ma200", np.nan) * CFG["entry_trend"]:
+        return f"{abs(r['dist200']):.0%} below its 200-day average"
+    if r.get("dd_high", 0) < -CFG["max_dd_high"]:
         return f"{abs(r['dd_high']):.0%} below its 52-week high"
-    if r.get("r6", 0) <= 0:
-        return f"down {abs(r['r6']):.0%} over six months"
-    if r.get("r3", 0) <= -0.08:
-        return f"down {abs(r['r3']):.0%} over three months"
-    if not r.get("lo_recent", 1) > r.get("lo_older", 0):
-        return "made a new 52-week low in the last six months"
-    return "lost its 50-day average"
+    if r.get("rel6", 0) < CFG["min_rel_6m"]:
+        return f"lagging the index by {abs(r['rel6']):.0%} over six months"
+    return "made a new 52-week low in the last three months"
 
 
 # ---------------------------------------------------------------- sectors
@@ -222,15 +237,17 @@ def rebalance(ranked: pd.DataFrame, holdings: dict[str, dict], zones: dict[str, 
         s = ranked.loc[t, "sector"]
         per_sector[s] = per_sector.get(s, 0) + 1
 
-    slots = C["n_positions"] - len(keep)
+    cap = C["n_positions"] if market_ok else C["weak_market_max"]
+    slots = max(0, cap - len(keep))
     buy, note = [], ""
-    if slots > 0 and not market_ok:
-        note = "market in a downtrend: no new buys this month"
-    elif slots > 0:
+    if not market_ok:
+        note = (f"market in a downtrend: basket capped at {cap} positions, "
+                "new buys from leading sectors only")
+    if slots > 0:
         sold = {t for t, _ in sell}
         usable = [s for s in sector_order if zones.get(s) != "avoid"]
         lead = [s for s in usable if zones.get(s) == "leading"]
-        rest = [s for s in usable if zones.get(s) != "leading"]
+        rest = [s for s in usable if zones.get(s) != "leading"] if market_ok else []
         for group in [lead] + [[s] for s in rest]:
             pool = ranked[ranked["buy_ok"] & ranked["sector"].isin(group)]
             for t in pool.index:
@@ -246,8 +263,9 @@ def rebalance(ranked: pd.DataFrame, holdings: dict[str, dict], zones: dict[str, 
             if len(buy) >= slots:
                 break
         if len(buy) < slots:
-            note = (f"only {len(keep) + len(buy)} companies passed every gate; "
-                    f"{slots - len(buy)} slot(s) stay in cash")
+            note = ((note + "; ") if note else "") + (
+                f"only {len(keep) + len(buy)} companies passed every gate; "
+                f"{slots - len(buy)} slot(s) stay in cash")
     return {"keep": keep, "sell": sell, "buy": buy, "rank": hold_rank, "cutoff": cutoff,
             "empty": C["n_positions"] - len(keep) - len(buy), "note": note}
 
