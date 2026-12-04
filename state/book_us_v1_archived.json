@@ -1,0 +1,106 @@
+{
+ "market": "us",
+ "started": "2026-11-13",
+ "last_run": "2026-11-27",
+ "open": {
+  "LLY": {
+   "date": "2026-11-13",
+   "entry": 1443.5,
+   "stop": 1226.97,
+   "stop0": 1226.97,
+   "risk_pct": 0.15,
+   "buy_max": 1486.61,
+   "setup": "breakout",
+   "why": "cleared its previous three-month high in the last two weeks",
+   "theme": "Healthcare",
+   "peak": 1443.5,
+   "last": 1392.38
+  }
+ },
+ "closed": [],
+ "events": [
+  {
+   "date": "2026-11-13",
+   "type": "START",
+   "ticker": "",
+   "note": "Book started with 26 companies in the pool"
+  },
+  {
+   "date": "2026-11-13",
+   "type": "BUY",
+   "ticker": "LLY",
+   "price": 1443.5,
+   "stop": 1226.97,
+   "note": "cleared its previous three-month high in the last two weeks",
+   "setup": "breakout",
+   "theme": "Healthcare"
+  }
+ ],
+ "weeks": [
+  {
+   "date": "2026-11-27",
+   "market_ok": false,
+   "bought": [],
+   "sold": [],
+   "pool_in": [],
+   "pool_out": [],
+   "buy_list": [],
+   "n_open": 1,
+   "n_pool": 26
+  },
+  {
+   "date": "2026-11-20",
+   "market_ok": false,
+   "bought": [],
+   "sold": [],
+   "pool_in": [],
+   "pool_out": [],
+   "buy_list": [],
+   "n_open": 1,
+   "n_pool": 26
+  },
+  {
+   "date": "2026-11-13",
+   "market_ok": true,
+   "bought": [
+    "LLY"
+   ],
+   "sold": [],
+   "pool_in": [],
+   "pool_out": [],
+   "buy_list": [
+    "LLY"
+   ],
+   "n_open": 1,
+   "n_pool": 26
+  }
+ ],
+ "pool": [
+  "ADBE",
+  "ASML",
+  "AXP",
+  "BKNG",
+  "CDNS",
+  "CMG",
+  "COST",
+  "ETN",
+  "FTNT",
+  "GD",
+  "HWM",
+  "INTU",
+  "ISRG",
+  "JPM",
+  "KLAC",
+  "LLY",
+  "LRCX",
+  "MCK",
+  "MS",
+  "MSFT",
+  "NVDA",
+  "PTC",
+  "SAP",
+  "TSM",
+  "TT",
+  "VRT"
+ ]
+}
