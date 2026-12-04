@@ -43,7 +43,7 @@ from engine.forward import describe as fwd_describe
 from engine.forward import fetch_forward, forward_score
 from fetch.prices import DATA, load_ohlcv, tidy_dates, update_cache
 
-CODE_VERSION = "2026-12-04f"   # shown on the page, so you can tell which code made a snapshot
+CODE_VERSION = "2026-12-04g"   # shown on the page, so you can tell which code made a snapshot
 from report.snapshot import emit
 from themes import INDIA_THEMES, US_THEMES, all_tickers
 
@@ -154,10 +154,15 @@ def process_market(market: str, args) -> bool:
     bname = BENCHMARK[market]
     bench = close[bname].dropna() if bname in close.columns else None
     warnings = []
+    have = close[[t for t in tickers if t in close.columns]].iloc[-1].notna().sum()
+    usual = close[[t for t in tickers if t in close.columns]].iloc[-21:].notna().sum(axis=1).max()
+    if usual and have < 0.8 * usual:
+        warnings.append(f"The latest day ({as_of}) has prices for only {have} of {usual} companies "
+                        "so far; the others use their previous close until the source catches up.")
     recent_odd = [d for d in odd_days if d >= close.index[-1] - pd.Timedelta(days=400)]
     if recent_odd:
-        warnings.append(f"Ignored {len(recent_odd)} date(s) in the last year that most stocks "
-                        "did not trade (special sessions or half-filled data): "
+        warnings.append(f"Ignored {len(recent_odd)} date(s) in the last year with prices for almost no "
+                        "stocks (index-only sessions): "
                         + ", ".join(d.strftime("%Y-%m-%d") for d in recent_odd[-5:]))
 
     # ---- tickers that stopped trading (renamed, merged, delisted)
@@ -347,7 +352,17 @@ def process_market(market: str, args) -> bool:
 
     # ---- book: crash stops, then the monthly review if due
     print("  [4/6] Basket")
-    book = bookmod.begin(book, as_of)
+    # The book only moves forward in time. If this run's prices end before the
+    # book's last update (a data source that lags, or a day dropped as
+    # incomplete), leave the book exactly as it is and say so, rather than stop.
+    frozen = bool(book["last_run"]) and as_of < book["last_run"]
+    if frozen:
+        warnings.append(f"Prices end {as_of}, before the basket's last update {book['last_run']}. "
+                        "The basket was left unchanged this run; it updates on the next run "
+                        "with newer prices.")
+        print("        " + warnings[-1])
+    else:
+        book = bookmod.begin(book, as_of)
     low, opn = ohlcv.get("Low"), ohlcv.get("Open")
 
     def check(t, pos):
@@ -357,11 +372,11 @@ def process_market(market: str, args) -> bool:
                              opn[t] if opn is not None and t in opn.columns else None,
                              close[t], book["last_run"], as_of)
 
-    stopped = bookmod.crash_stops(book, as_of, check)
+    stopped = [] if frozen else bookmod.crash_stops(book, as_of, check)
     for t in stopped:
         print(f"        crash stop: {t}")
     review = None
-    if bookmod.review_due(book, as_of):
+    if not frozen and bookmod.review_due(book, as_of):
         if ranked.empty:
             warnings.append("Monthly review skipped: no company could be scored.")
         else:
@@ -370,8 +385,9 @@ def process_market(market: str, args) -> bool:
                                           C["crash_stop"], C["n_positions"])
             print(f"        monthly review: kept {len(dec['keep'])}, sold {len(dec['sell'])}, "
                   f"bought {len(review['bought'])}, {review['empty']} slot(s) in cash")
-    bookmod.finish(book, as_of, px_now, float(bench.iloc[-1]) if bench is not None else None)
-    bookmod.save(market, book)
+    if not frozen:
+        bookmod.finish(book, as_of, px_now, float(bench.iloc[-1]) if bench is not None else None)
+        bookmod.save(market, book)
     last = book["reviews"][0] if book["reviews"] else None
 
     # ---- site data

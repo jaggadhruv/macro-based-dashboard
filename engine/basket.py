@@ -74,12 +74,15 @@ CFG = dict(
 
 # ---------------------------------------------------------------- technicals
 
-def clean_calendar(ohlcv: dict, tickers: list, min_cov: float = 0.5):
-    """Drop dates that most of the universe did not trade: index-only rows
-    (special sessions, a holiday the index feed reports), or a last row the
-    data source has only half filled. Coverage is measured against how many
-    tickers traded in the surrounding month, so newer listings do not count
-    as gaps. Returns (cleaned ohlcv, list of dropped dates)."""
+def clean_calendar(ohlcv: dict, tickers: list, min_cov: float = 0.2):
+    """Drop dates that almost none of the universe traded: rows that carry
+    only the index (a holiday or special session the index feed reports).
+    A partly filled day is KEPT: each stock is measured on its own trading
+    days, and stocks the source has not updated yet carry their previous
+    close. Dropping a partly filled latest day would move the run's date
+    backwards. Coverage is measured against how many tickers traded in the
+    surrounding month, so newer listings do not count as gaps.
+    Returns (cleaned ohlcv, list of dropped dates)."""
     close = ohlcv["Close"]
     cols = [t for t in tickers if t in close.columns]
     if not cols:

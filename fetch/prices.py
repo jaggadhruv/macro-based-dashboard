@@ -46,8 +46,11 @@ def tidy_dates(df: pd.DataFrame, market: str | None = None) -> pd.DataFrame:
             return pd.NaT
         if ts.tzinfo is not None:
             ts = ts.tz_convert(tz).tz_localize(None)
-        elif market == "india" and ts.hour >= 12:
-            ts = ts + pd.Timedelta(days=1)    # naive 18:30 = UTC stamp of the next IST day
+        elif market == "india" and ts.hour == 18 and ts.minute == 30:
+            # Exactly 18:30 is IST midnight written in UTC: it belongs to the
+            # next day. Any other time (e.g. 15:29, the last trade on the
+            # latest bar) is a time ON that day and stays where it is.
+            ts = ts + pd.Timedelta(days=1)
         return ts.normalize()
 
     idx = pd.DatetimeIndex([one(t) for t in df.index])
