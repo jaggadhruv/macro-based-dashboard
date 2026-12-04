@@ -82,7 +82,7 @@ Run locally first so you can fix ticker problems before automation runs unattend
 python run.py
 ```
 
-Fix any ticker warnings in `themes.py`, re-run until clean, then:
+Fix any ticker warnings in `universe/india.csv` or `universe/us.csv`, re-run until clean, then:
 
 ```bash
 git add docs state

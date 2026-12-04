@@ -54,7 +54,7 @@ jobs:
       - name: Check repository layout
         run: |
           missing=""
-          for f in run.py requirements.txt themes.py docs/index.html engine fetch report state; do
+          for f in run.py requirements.txt universe.py universe/india.csv universe/us.csv docs/index.html engine fetch report state; do
             [ -e "$f" ] || missing="$missing $f"
           done
           if [ -n "$missing" ]; then
@@ -81,7 +81,8 @@ jobs:
           import sys
           problems = []
           need = {"run.py": "CODE_VERSION", "engine/basket.py": "clean_calendar",
-                  "fetch/prices.py": "tidy_dates", "docs/app.js": "code_version"}
+                  "fetch/prices.py": "tidy_dates", "docs/app.js": "code_version",
+                  "universe.py": "sector_map"}
           for path, marker in need.items():
               try:
                   text = open(path, encoding="utf-8").read()

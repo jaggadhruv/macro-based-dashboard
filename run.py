@@ -43,9 +43,9 @@ from engine.forward import describe as fwd_describe
 from engine.forward import fetch_forward, forward_score
 from fetch.prices import DATA, load_ohlcv, tidy_dates, update_cache
 
-CODE_VERSION = "2026-12-04g"   # shown on the page, so you can tell which code made a snapshot
+CODE_VERSION = "2026-12-04h"   # shown on the page, so you can tell which code made a snapshot
 from report.snapshot import emit
-from themes import INDIA_THEMES, US_THEMES, all_tickers
+import universe as U
 
 ROOT = Path(__file__).resolve().parent
 BENCHMARK = {"india": "^NSEI", "us": "SPY"}
@@ -130,14 +130,14 @@ def pct(v, d=0):
 
 def process_market(market: str, args) -> bool:
     C = B.CFG
-    themes = INDIA_THEMES if market == "india" else US_THEMES
-    tickers = all_tickers(themes)
-    sector_of = {}
-    for name, members in themes.items():
-        for t in members:
-            sector_of.setdefault(t, name)
-
-    print(f"\n{'=' * 64}\n{market.upper()}  |  {len(tickers)} companies in {len(themes)} sectors\n{'=' * 64}")
+    tickers = U.tickers(market)
+    n_listed = len(tickers)
+    # A stock the basket holds stays in the run even if it was removed from the
+    # list, so its stop and value are tracked; the next monthly review sells it.
+    held_out = [t for t in bookmod.load(market)["open"] if t not in set(tickers)]
+    tickers = tickers + held_out
+    print(f"\n{'=' * 64}\n{market.upper()}  |  {n_listed} companies "
+          f"(from {U.FILES[market].relative_to(ROOT)})\n{'=' * 64}")
     ohlcv = load_prices(market, tickers, args)
     if ohlcv is None:
         print(f"::error::{market.upper()}: no price data could be downloaded or loaded")
@@ -171,15 +171,28 @@ def process_market(market: str, args) -> bool:
     short = [t for t in tickers if t not in dead and close[t].notna().sum() < 300]
     if dead:
         warnings.append(f"{len(dead)} tickers have no recent prices and are skipped (probably "
-                        f"renamed, merged or delisted; fix them in themes.py): " + ", ".join(dead))
+                        f"renamed, merged or delisted; update universe/{market}.csv): " + ", ".join(dead))
     if short:
         warnings.append(f"{len(short)} tickers have under 300 days of prices and cannot be "
                         "scored yet: " + ", ".join(short[:12]))
     live = [t for t in tickers if t not in dead]
-    sector_live = {t: sector_of[t] for t in live}
 
-    # ---- technical state and sectors
-    print("  [2/6] Sectors and technical state")
+    # ---- statements first: each company's sector comes with them (Yahoo's sector)
+    print("  [2/6] Statements, sectors and technical state")
+    recs, w = fund.load_all(market, live, offline=args.offline)
+    warnings += w
+    for t in tickers:
+        recs.setdefault(t, None)
+    sector_of = U.sector_map(tickers, recs)
+    sector_live = {t: sector_of[t] for t in live if sector_of[t] != U.UNCLASSIFIED}
+    unclassified = [t for t in live if sector_of[t] == U.UNCLASSIFIED and t not in held_out]
+    if held_out:
+        warnings.append(f"Held but no longer in universe/{market}.csv: {', '.join(held_out)}. "
+                        "Kept and tracked until the next monthly review sells it.")
+    if unclassified:
+        warnings.append(f"{len(unclassified)} companies have no sector yet (their statements have "
+                        "not downloaded) and are left out until they do: "
+                        + ", ".join(unclassified[:12]) + (" ..." if len(unclassified) > 12 else ""))
     sub = lambda f: ohlcv[f][[t for t in live if t in ohlcv[f].columns]] if f in ohlcv else None
     frames = B.tech_frames(close[live], sub("High"), sub("Low"))
     if bench is not None and len(bench) > 260:
@@ -212,8 +225,6 @@ def process_market(market: str, args) -> bool:
 
     # ---- financial gate
     print("  [3/6] Financial gate, valuation, analysts")
-    recs, w = fund.load_all(market, tickers, offline=args.offline)
-    warnings += w
     bad_rows = []                                 # companies whose data broke a step
 
     def guard(t, what, fn, fallback):
@@ -280,11 +291,28 @@ def process_market(market: str, args) -> bool:
                      "r6_rel": tr["r6"] - b6, "ext": tr["ext"]})
     ranked = B.score(pd.DataFrame(rows).set_index("ticker")) if rows else pd.DataFrame()
 
+    # One share class per company (GOOGL/GOOG, FOXA/FOX, NWSA/NWS): keep a held
+    # one if there is one, otherwise the better ranked, and drop the other.
+    if len(ranked):
+        def _co(t):
+            return ((recs.get(t) or {}).get("name") or "").strip().lower() or t
+        keep, seen = [], {}
+        for t in sorted(ranked.index, key=lambda x: (x not in held, list(ranked.index).index(x))):
+            c = _co(t)
+            if c in seen:
+                continue
+            seen[c] = t
+            keep.append(t)
+        if len(keep) < len(ranked):
+            ranked = ranked.loc[[t for t in ranked.index if t in set(keep)]]
+
     buy_ok, buy_block, blocks_of, hold_ok, hold_block = {}, {}, {}, {}, {}
     for t in ranked.index:
         tr, a, v, f = tech.loc[t], fa[t], val[t], fwd[t]
         avoid = zones.get(sector_of[t]) == "avoid"
         b = []
+        if t in held_out:
+            b.append(f"not in universe/{market}.csv")
         if not a["passed"]:
             b.append("financial gate: " + ("; ".join(a["reasons"][:2]) or "no data"))
         if not bool(tr["trend_ok"]):
@@ -297,6 +325,8 @@ def process_market(market: str, args) -> bool:
             b.append("sector in the avoid zone")
         buy_ok[t], buy_block[t], blocks_of[t] = not b, "; ".join(b), b
         h = []
+        if t in held_out:
+            h.append(f"no longer in universe/{market}.csv")
         if a["kind"] is not None and not a["passed"]:   # judged and failed; a data gap never sells
             h.append("no longer passes the financial gate: " + "; ".join(a["reasons"][:2]))
         if not bool(tr["hold_ok"]):
@@ -508,7 +538,7 @@ def process_market(market: str, args) -> bool:
         "config": {**CONFIG, **{k: C[k] for k in ("n_positions", "max_per_sector", "crash_stop",
                                                     "buy_up_to", "n_leading")}},
         "warnings": warnings, "regime": reg, "bench_name": BENCH_NAME[market],
-        "counts": {"universe": len(tickers), "judged": len(judged), "pool": len(passed),
+        "counts": {"universe": n_listed, "judged": len(judged), "pool": len(passed),
                    "eligible": int(ranked["buy_ok"].sum()) if len(ranked) else 0,
                    "held": len(book["open"])},
         "review": last, "review_ran_today": review is not None, "next_review": nxt,

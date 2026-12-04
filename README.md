@@ -19,7 +19,9 @@ python run.py
 
 ```
 run.py                  the only command
-themes.py               the companies, by sector                  <- edit to add or remove
+universe/india.csv      Indian companies, one NSE symbol per line (Nifty 500)  <- replace to update
+universe/us.csv         US companies, one symbol per line (S&P 500)            <- replace to update
+universe.py             reads those two files; sectors come from Yahoo
 engine/fundamentals.py  financial gate                            <- thresholds at the top
 engine/valuation.py     P/E, PEG, value score
 engine/basket.py        sectors, technical score, gates, monthly decisions  <- weights at the top

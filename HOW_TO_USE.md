@@ -168,6 +168,36 @@ are not adding anything, and you would be better off with the quality pool alone
 
 ---
 
+## The universe: which companies are considered
+
+Two plain lists, one ticker per line, with the header `ticker`:
+
+- `universe/india.csv`: the **Nifty 500**, as NSE symbols (`RELIANCE`, `M&M`). The tool
+  adds `.NS` itself.
+- `universe/us.csv`: the **S&P 500** (`AAPL`, `BRK.B`). The tool turns `BRK.B` into
+  Yahoo's `BRK-B` itself.
+
+**Updating them** (once a quarter, after the index changes in March, June, September and
+December): download the latest Nifty 500 list from niftyindices.com and the latest
+S&P 500 constituents, copy the symbol column into these files, and upload them. Blank lines
+and lines starting with `#` are ignored, so you can leave notes. A ticker that stops
+trading is listed in the page's data warnings.
+
+**Sectors** are not kept in these files. Each company's sector comes from Yahoo with its
+financial statements, so both markets use the same 11 standard sectors (Technology,
+Financial Services, Healthcare, Industrials, Consumer Cyclical, Consumer Defensive,
+Energy, Basic Materials, Utilities, Real Estate, Communication Services). A company
+whose statements have not downloaded yet has no sector and waits until they do.
+
+**One share class per company**: where a company has two tickers (GOOGL and GOOG), the
+basket holds at most one of them.
+
+The first run after adding many new tickers is slow: it downloads ten years of prices and
+the statements for each new company. If Yahoo stops answering part-way, the rest are
+picked up on the next run.
+
+---
+
 ## What this tool cannot do
 
 - **It cannot see news.** A deal, a fraud or a guidance cut can drop a stock 30% in two
