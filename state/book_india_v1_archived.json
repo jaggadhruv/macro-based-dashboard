@@ -1,0 +1,333 @@
+{
+ "market": "india",
+ "started": "2026-11-13",
+ "last_run": "2026-11-27",
+ "open": {
+  "MANKIND.NS": {
+   "date": "2026-11-13",
+   "entry": 2640.0,
+   "stop": 2244.0,
+   "stop0": 2244.0,
+   "risk_pct": 0.15,
+   "buy_max": 2692.8,
+   "setup": "breakout",
+   "why": "cleared its previous three-month high in the last two weeks",
+   "theme": "Pharma & chemicals",
+   "peak": 2689.4,
+   "last": 2689.4
+  },
+  "KARURVYSYA.NS": {
+   "date": "2026-11-13",
+   "entry": 381.55,
+   "stop": 324.32,
+   "stop0": 324.32,
+   "risk_pct": 0.15,
+   "buy_max": 389.18,
+   "setup": "breakout",
+   "why": "cleared its previous three-month high in the last two weeks",
+   "theme": "Banks & financials",
+   "peak": 381.55,
+   "last": 371.1
+  },
+  "SONACOMS.NS": {
+   "date": "2026-11-13",
+   "entry": 919.0,
+   "stop": 781.15,
+   "stop0": 781.15,
+   "risk_pct": 0.15,
+   "buy_max": 937.38,
+   "setup": "breakout",
+   "why": "cleared its previous three-month high in the last two weeks",
+   "theme": "Auto & ancillaries",
+   "peak": 919.0,
+   "last": 879.0
+  },
+  "COFORGE.NS": {
+   "date": "2026-11-13",
+   "entry": 2028.0,
+   "stop": 1723.8,
+   "stop0": 1723.8,
+   "risk_pct": 0.15,
+   "buy_max": 2115.33,
+   "setup": "breakout",
+   "why": "cleared its previous three-month high in the last two weeks",
+   "theme": "IT & digital",
+   "peak": 2086.7,
+   "last": 2071.0
+  },
+  "BOSCHLTD.NS": {
+   "date": "2026-11-20",
+   "entry": 49360.0,
+   "stop": 42675.0,
+   "stop0": 42675.0,
+   "risk_pct": 0.1354,
+   "buy_max": 50840.8,
+   "setup": "pullback",
+   "why": "long-term uptrend, price back near its rising 50-day average",
+   "theme": "Auto & ancillaries",
+   "peak": 49360.0,
+   "last": 49170.0
+  },
+  "LUMAXTECH.NS": {
+   "date": "2026-11-20",
+   "entry": 2330.3,
+   "stop": 1980.76,
+   "stop0": 1980.76,
+   "risk_pct": 0.15,
+   "buy_max": 2376.91,
+   "setup": "breakout",
+   "why": "cleared its previous three-month high in the last two weeks",
+   "theme": "Auto & ancillaries",
+   "peak": 2330.3,
+   "last": 2327.8
+  },
+  "GABRIEL.NS": {
+   "date": "2026-11-20",
+   "entry": 1559.8,
+   "stop": 1325.83,
+   "stop0": 1325.83,
+   "risk_pct": 0.15,
+   "buy_max": 1591.0,
+   "setup": "breakout",
+   "why": "cleared its previous three-month high in the last two weeks",
+   "theme": "Auto & ancillaries",
+   "peak": 1559.8,
+   "last": 1546.8
+  }
+ },
+ "closed": [
+  {
+   "date": "2026-11-13",
+   "entry": 2251.6,
+   "stop": 1994.1,
+   "stop0": 1994.1,
+   "risk_pct": 0.1144,
+   "buy_max": 2319.15,
+   "setup": "pullback",
+   "why": "long-term uptrend, price back near its rising 50-day average",
+   "theme": "Metals & materials",
+   "peak": 2251.6,
+   "last": 1509.5,
+   "ticker": "APLAPOLLO.NS",
+   "exit_date": "2026-11-27",
+   "exit": 1509.5,
+   "ret": -0.3296,
+   "days": 14,
+   "reason": "stop hit"
+  }
+ ],
+ "events": [
+  {
+   "date": "2026-11-13",
+   "type": "START",
+   "ticker": "",
+   "note": "Book started with 41 companies in the pool"
+  },
+  {
+   "date": "2026-11-13",
+   "type": "BUY",
+   "ticker": "MANKIND.NS",
+   "price": 2640.0,
+   "stop": 2244.0,
+   "note": "cleared its previous three-month high in the last two weeks",
+   "setup": "breakout",
+   "theme": "Pharma & chemicals"
+  },
+  {
+   "date": "2026-11-13",
+   "type": "BUY",
+   "ticker": "KARURVYSYA.NS",
+   "price": 381.55,
+   "stop": 324.32,
+   "note": "cleared its previous three-month high in the last two weeks",
+   "setup": "breakout",
+   "theme": "Banks & financials"
+  },
+  {
+   "date": "2026-11-13",
+   "type": "BUY",
+   "ticker": "SONACOMS.NS",
+   "price": 919.0,
+   "stop": 781.15,
+   "note": "cleared its previous three-month high in the last two weeks",
+   "setup": "breakout",
+   "theme": "Auto & ancillaries"
+  },
+  {
+   "date": "2026-11-13",
+   "type": "BUY",
+   "ticker": "COFORGE.NS",
+   "price": 2028.0,
+   "stop": 1723.8,
+   "note": "cleared its previous three-month high in the last two weeks",
+   "setup": "breakout",
+   "theme": "IT & digital"
+  },
+  {
+   "date": "2026-11-13",
+   "type": "BUY",
+   "ticker": "APLAPOLLO.NS",
+   "price": 2251.6,
+   "stop": 1994.1,
+   "note": "long-term uptrend, price back near its rising 50-day average",
+   "setup": "pullback",
+   "theme": "Metals & materials"
+  },
+  {
+   "date": "2026-11-20",
+   "type": "BUY",
+   "ticker": "BOSCHLTD.NS",
+   "price": 49360.0,
+   "stop": 42675.0,
+   "note": "long-term uptrend, price back near its rising 50-day average",
+   "setup": "pullback",
+   "theme": "Auto & ancillaries"
+  },
+  {
+   "date": "2026-11-20",
+   "type": "BUY",
+   "ticker": "LUMAXTECH.NS",
+   "price": 2330.3,
+   "stop": 1980.76,
+   "note": "cleared its previous three-month high in the last two weeks",
+   "setup": "breakout",
+   "theme": "Auto & ancillaries"
+  },
+  {
+   "date": "2026-11-20",
+   "type": "BUY",
+   "ticker": "GABRIEL.NS",
+   "price": 1559.8,
+   "stop": 1325.83,
+   "note": "cleared its previous three-month high in the last two weeks",
+   "setup": "breakout",
+   "theme": "Auto & ancillaries"
+  },
+  {
+   "date": "2026-11-27",
+   "type": "SELL",
+   "ticker": "APLAPOLLO.NS",
+   "price": 1509.5,
+   "ret": -0.3296,
+   "days": 14,
+   "note": "stop hit",
+   "theme": "Metals & materials"
+  }
+ ],
+ "weeks": [
+  {
+   "date": "2026-11-27",
+   "market_ok": true,
+   "bought": [],
+   "sold": [
+    {
+     "ticker": "APLAPOLLO.NS",
+     "ret": -0.3296
+    }
+   ],
+   "pool_in": [],
+   "pool_out": [],
+   "buy_list": [
+    "BOSCHLTD.NS",
+    "COFORGE.NS",
+    "GABRIEL.NS",
+    "KARURVYSYA.NS",
+    "LUMAXTECH.NS",
+    "MANKIND.NS",
+    "SONACOMS.NS"
+   ],
+   "n_open": 7,
+   "n_pool": 41
+  },
+  {
+   "date": "2026-11-20",
+   "market_ok": true,
+   "bought": [
+    "BOSCHLTD.NS",
+    "LUMAXTECH.NS",
+    "GABRIEL.NS"
+   ],
+   "sold": [],
+   "pool_in": [],
+   "pool_out": [],
+   "buy_list": [
+    "APLAPOLLO.NS",
+    "BOSCHLTD.NS",
+    "COFORGE.NS",
+    "GABRIEL.NS",
+    "KARURVYSYA.NS",
+    "LUMAXTECH.NS",
+    "MANKIND.NS",
+    "SONACOMS.NS"
+   ],
+   "n_open": 8,
+   "n_pool": 41
+  },
+  {
+   "date": "2026-11-13",
+   "market_ok": true,
+   "bought": [
+    "MANKIND.NS",
+    "KARURVYSYA.NS",
+    "SONACOMS.NS",
+    "COFORGE.NS",
+    "APLAPOLLO.NS"
+   ],
+   "sold": [],
+   "pool_in": [],
+   "pool_out": [],
+   "buy_list": [
+    "APLAPOLLO.NS",
+    "COFORGE.NS",
+    "KARURVYSYA.NS",
+    "MANKIND.NS",
+    "SONACOMS.NS"
+   ],
+   "n_open": 5,
+   "n_pool": 41
+  }
+ ],
+ "pool": [
+  "AFFLE.NS",
+  "AJANTPHARM.NS",
+  "APARINDS.NS",
+  "APLAPOLLO.NS",
+  "BAJFINANCE.NS",
+  "BOSCHLTD.NS",
+  "CHOLAFIN.NS",
+  "COFORGE.NS",
+  "CUMMINSIND.NS",
+  "DIVISLAB.NS",
+  "ECLERX.NS",
+  "EICHERMOT.NS",
+  "ENDURANCE.NS",
+  "GABRIEL.NS",
+  "HEROMOTOCO.NS",
+  "HINDCOPPER.NS",
+  "ICICIBANK.NS",
+  "IEX.NS",
+  "IRCTC.NS",
+  "KALYANKJIL.NS",
+  "KARURVYSYA.NS",
+  "LUMAXTECH.NS",
+  "LUPIN.NS",
+  "MANKIND.NS",
+  "MARUTI.NS",
+  "MUTHOOTFIN.NS",
+  "NEWGEN.NS",
+  "PERSISTENT.NS",
+  "PFC.NS",
+  "POLYCAB.NS",
+  "POWERINDIA.NS",
+  "RAILTEL.NS",
+  "RECLTD.NS",
+  "SBIN.NS",
+  "SHRIRAMFIN.NS",
+  "SOLARINDS.NS",
+  "SONACOMS.NS",
+  "SUNPHARMA.NS",
+  "UNOMINDA.NS",
+  "WAAREEENER.NS",
+  "ZYDUSLIFE.NS"
+ ]
+}
