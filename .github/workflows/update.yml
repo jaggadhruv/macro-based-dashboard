@@ -73,6 +73,35 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      # Stops with a plain message if a code file is missing, in the wrong
+      # folder, or an older copy (a mix of old and new files fails silently
+      # otherwise and the site keeps showing the last snapshot).
+      - name: Check code files
+        run: |
+          python3 - <<'PY'
+          import sys
+          problems = []
+          need = {"run.py": "CODE_VERSION", "engine/basket.py": "clean_calendar",
+                  "fetch/prices.py": "tidy_dates", "docs/app.js": "code_version"}
+          for path, marker in need.items():
+              try:
+                  text = open(path, encoding="utf-8").read()
+              except FileNotFoundError:
+                  problems.append(f"{path} is missing")
+                  continue
+              if marker not in text:
+                  problems.append(f"{path} is an older copy: replace it with the new one")
+          if not problems:
+              try:
+                  import run
+                  print("Code files OK, version", run.CODE_VERSION)
+              except Exception as e:
+                  problems.append(f"run.py cannot load: {type(e).__name__}: {e}")
+          for p in problems:
+              print(f"::error::{p}")
+          sys.exit(1 if problems else 0)
+          PY
+
       # GitHub evicts cache entries unused for 7 days -- exactly the weekly gap
       # -- so many runs will miss and re-download everything. Slower, still
       # correct.
@@ -95,6 +124,7 @@ jobs:
           else echo "list=$M" >> "$GITHUB_OUTPUT"; fi
 
       - name: Refresh snapshots
+        id: refresh
         run: |
           FAILED=""
           FRESH=""
@@ -113,17 +143,38 @@ jobs:
             [ "$OK" -eq 0 ] && FAILED="$FAILED $M"
             echo "::endgroup::"
           done
+          echo "failed=$FAILED" >> "$GITHUB_OUTPUT"
           if [ -n "$FAILED" ]; then
-            echo "::warning::Markets that failed:$FAILED"
+            echo "::error::Markets that failed:$FAILED (open this step's log for the reason)"
           fi
-          # Do not fail here: one market failing should not stop the other from
-          # publishing. The next step fails the job if nothing usable exists.
-          exit 0
+          # Carry on so the other market still gets committed and published;
+          # the sanity check below marks the run as failed.
 
       - name: Sanity-check output
+        env:
+          MARKETS: ${{ steps.pick.outputs.list }}
+          FAILED: ${{ steps.refresh.outputs.failed }}
         run: |
           python3 - <<'PY'
-          import json, sys, glob, datetime
+          import json, os, sys, glob, datetime
+          import run
+          bad = []
+          for m in os.environ["MARKETS"].split():
+              try:
+                  d = json.load(open(f"docs/data/{m}.json"))
+              except FileNotFoundError:
+                  bad.append(f"{m}: no site data was written"); continue
+              made = datetime.datetime.fromisoformat(d["generated_iso"].replace("Z", "+00:00"))
+              hours = (datetime.datetime.now(datetime.timezone.utc) - made).total_seconds() / 3600
+              if hours > 3:
+                  bad.append(f"{m}: not refreshed in this run (snapshot is {hours:.0f} hours old); "
+                             "the 'Refresh snapshots' step log shows why")
+              elif d.get("code_version") != run.CODE_VERSION:
+                  bad.append(f"{m}: made by code {d.get('code_version')}, expected {run.CODE_VERSION}")
+              hist = next((f["left"] for f in d.get("funnel", []) if f["step"] == "Has a year of prices"), None)
+              if hist == 0:
+                  bad.append(f"{m}: no company has a year of prices; see the 'Price history problem' "
+                             "warning on the page and run again with 'Download all prices again' ticked")
           files = [f for f in glob.glob("docs/data/*.json") if "backtest_" not in f]
           if not files:
               print("::error::No site data in docs/data/. Open the 'Refresh snapshots' step above to see why.")
@@ -145,9 +196,14 @@ jobs:
           if not ok:
               print("::error::Site data exists but is empty")
               sys.exit(1)
+          for b in bad:
+              print(f"::error::{b}")
+          sys.exit(1 if bad else 0)
           PY
 
       - name: Commit snapshot
+        # Still commit what did work (e.g. the US) when one market failed.
+        if: ${{ !cancelled() && steps.refresh.outcome == 'success' }}
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
