@@ -19,7 +19,7 @@ import pandas as pd
 DATA = Path(__file__).resolve().parent.parent / "data" / "prices"
 DATA.mkdir(parents=True, exist_ok=True)
 
-FIELDS = ("Close", "High", "Low", "Volume")
+FIELDS = ("Close", "Open", "High", "Low", "Volume")
 
 
 def fetch_ohlcv(

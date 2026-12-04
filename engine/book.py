@@ -1,59 +1,48 @@
 """
-The book: memory between runs.
+The book: a model portfolio that follows the monthly basket exactly.
 
-Without this, every run is a fresh snapshot and nothing can ever be marked
-"hold" or "sell". The book records each buy signal on the day it fires, then
-follows that position every week until an exit rule closes it.
+It starts with 1.0 in cash. At each monthly review it sells what failed the
+hold rules, then puts 10% of its value into each new name until the basket has
+10 positions or no qualifying name is left. Winners are not trimmed back to
+10%: letting them run is the point of a 6-12 month hold.
 
-It is a MODEL book. It records signals at the closing price of the day they
-fired, not what anyone actually paid, and it ignores costs and taxes. Its
-track record is a paper record.
+Between reviews the only thing that can happen is the crash stop: a standing
+order 25% under the entry price. It is checked against every day's low, and
+fills at the stop, or at the open if the stock gapped below it.
 
-LIFE OF A POSITION
-  BUY    the company is in the quality pool and the entry gate passes
-  HOLD   it was bought earlier; nothing has broken
-  SELL   one exit rule fired (below). The position is closed.
-
-EXIT RULES (any one is enough)
-  stop      close at or below the stop. The stop starts 7-15% under the entry
-            and moves up to the entry price once the gain reaches 15%, so a
-            good winner cannot turn into a loss.
-  trend     close more than 3% below the 200-day average
-  quality   the company no longer passes the financial gate on fresh
-            statements (never on a failed download)
-
-REVIEW FLAGS (shown on a hold, not an automatic sell)
-  held 12 months; analysts cutting estimates
-
-Everything that happens is written to an event log and a week-by-week digest,
-so a reader who skips a month can see exactly what they missed.
+The book's value is recorded every week next to the index, so "is this making
+money?" has a direct answer. It is a paper record: signal-day closing prices,
+no costs, no tax.
 """
 
 from __future__ import annotations
 
+import copy
 import json
 from datetime import date
 from pathlib import Path
 
 STATE = Path(__file__).resolve().parent.parent / "state"
 STATE.mkdir(exist_ok=True)
+VERSION = 2
+LIMITS = dict(events=1500, weeks=600, closed=600, reviews=120)
 
-RULES = dict(
-    breakeven_after=0.15,      # move stop to entry once up this much
-    trend_break=0.97,          # sell below 200-day x this
-    buy_window_days=42,        # a signal stays buyable this long, if price allows
-    cooloff_days=42,           # after a sell, no new signal for this long
-    review_days=365,
-    max_events=800, max_weeks=160, max_closed=400,
-)
+
+def new(market: str) -> dict:
+    return {"version": VERSION, "market": market, "started": None, "last_run": None,
+            "last_review": None, "cash": 1.0, "bench_start": None,
+            "open": {}, "closed": [], "events": [], "weeks": [], "reviews": []}
 
 
 def load(market: str) -> dict:
     path = STATE / f"book_{market}.json"
     if path.exists():
-        return json.loads(path.read_text())
-    return {"market": market, "started": None, "last_run": None,
-            "open": {}, "closed": [], "events": [], "weeks": [], "pool": []}
+        b = json.loads(path.read_text())
+        if b.get("version") == VERSION:
+            return b
+        # An older book from the previous design. Keep it for reference, start fresh.
+        path.rename(STATE / f"book_{market}_v1_archived.json")
+    return new(market)
 
 
 def save(market: str, book: dict) -> None:
@@ -64,171 +53,141 @@ def _days(a: str, b: str) -> int:
     return (date.fromisoformat(b) - date.fromisoformat(a)).days
 
 
-def update(book: dict, as_of: str, rows: dict, market_ok: bool) -> dict:
+def begin(book: dict, as_of: str) -> dict:
     """
-    Advance the book by one run.
-
-    rows: {ticker: {price, in_pool, fund_reasons, entry (dict from entry_check),
-                    blocks (list of reasons a new buy is not allowed),
-                    review (list), theme, rank_score}}
-    Returns {ticker: action dict} for every open position after the update.
-    Safe to call twice for the same date: the second call changes nothing.
+    Call once at the start of each run. Re-running the same date rolls back to
+    the state before that date's first run, so a rerun never double-counts.
     """
-    R = RULES
     if book["last_run"] and as_of < book["last_run"]:
         raise ValueError(f"data date {as_of} is older than the book's last run "
                          f"{book['last_run']}; refusing to rewrite history")
+    if book["last_run"] == as_of and book.get("_before"):
+        book = book["_before"]
+    snap = copy.deepcopy({k: v for k, v in book.items() if k != "_before"})
+    book["_before"] = snap
+    return book
 
-    first_run = book["started"] is None
-    if first_run:
+
+def review_due(book: dict, as_of: str) -> bool:
+    return book["last_review"] is None or book["last_review"][:7] != as_of[:7]
+
+
+def value(book: dict, prices: dict[str, float]) -> float:
+    v = book["cash"]
+    for t, p in book["open"].items():
+        v += p["units"] * prices.get(t, p["last"])
+    return v
+
+
+def _log(book, as_of, kind, ticker="", **kw):
+    book["events"].append({"date": as_of, "type": kind, "ticker": ticker, **kw})
+
+
+def _close(book, t, as_of, exit_date, px, reason):
+    p = book["open"].pop(t)
+    book["cash"] += p["units"] * px
+    ret = px / p["entry"] - 1
+    book["closed"].insert(0, {"ticker": t, "sector": p["sector"], "date": p["date"],
+                              "entry": p["entry"], "exit_date": exit_date, "exit": px,
+                              "ret": round(ret, 4), "days": _days(p["date"], exit_date),
+                              "reason": reason})
+    _log(book, as_of, "SELL", t, price=px, ret=round(ret, 4), note=reason,
+         sector=p["sector"], day=exit_date)
+
+
+def crash_stops(book: dict, as_of: str, check) -> list[str]:
+    """check(ticker, position) -> (day, fill) or None. Returns tickers stopped out."""
+    out = []
+    if not book["last_run"]:
+        return out
+    for t in list(book["open"]):
+        hit = check(t, book["open"][t])
+        if hit:
+            day, fill = hit
+            _close(book, t, as_of, day, fill,
+                   f"crash stop: fell 25% below the entry (filled at {fill:,.2f} on {day})")
+            out.append(t)
+    return out
+
+
+def apply_review(book: dict, as_of: str, decision: dict, px: dict[str, float],
+                 info: dict[str, dict], market_ok: bool, crash_stop: float,
+                 n_positions: int) -> dict:
+    """Execute a monthly decision at today's closing prices."""
+    for t, reason in decision["sell"]:
+        if t in book["open"]:
+            _close(book, t, as_of, as_of, px.get(t, book["open"][t]["last"]),
+                   "monthly review: " + reason)
+    nav = value(book, px)
+    bought = []
+    for t in decision["buy"]:
+        p = px.get(t)
+        amount = min(nav / n_positions, book["cash"])
+        if not p or amount <= 1e-9:
+            continue
+        book["cash"] -= amount
+        i = info.get(t, {})
+        book["open"][t] = {"date": as_of, "entry": p, "units": amount / p,
+                           "stop": round(p * (1 - crash_stop), 2), "sector": i.get("sector"),
+                           "rank_at_entry": i.get("rank"), "score_at_entry": i.get("final"),
+                           "peak": p, "last": p}
+        _log(book, as_of, "BUY", t, price=p, note=i.get("why", ""), sector=i.get("sector"))
+        bought.append(t)
+    rec = {"date": as_of, "month": as_of[:7], "market_ok": market_ok,
+           "kept": decision["keep"], "bought": bought,
+           "sold": [[t, r] for t, r in decision["sell"]],
+           "empty": n_positions - len(book["open"]), "note": decision.get("note", ""),
+           "basket": [{"ticker": t, **{k: info.get(t, {}).get(k) for k in
+                       ("rank", "final", "quality", "value", "tech", "sector")},
+                       "action": "new" if t in bought else "kept"}
+                      for t in decision["keep"] + bought]}
+    book["reviews"] = [r for r in book["reviews"] if r["date"] != as_of]
+    book["reviews"].insert(0, rec)
+    book["last_review"] = as_of
+    _log(book, as_of, "REVIEW", note=f"{len(bought)} bought, {len(decision['sell'])} sold, "
+                                     f"{rec['empty']} slot(s) in cash")
+    return rec
+
+
+def finish(book: dict, as_of: str, px: dict[str, float], bench: float | None) -> None:
+    for t, p in book["open"].items():
+        if t in px:
+            p["last"] = px[t]
+            p["peak"] = max(p["peak"], px[t])
+    if book["started"] is None:
         book["started"] = as_of
-    ev = book["events"]
-
-    def log(kind, ticker, **kw):
-        ev.append({"date": as_of, "type": kind, "ticker": ticker, **kw})
-
-    # ---- pool membership
-    now_pool = sorted(t for t, r in rows.items() if r.get("in_pool"))
-    prev_pool = set(book.get("pool", []))
-    if first_run:
-        log("START", "", note=f"Book started with {len(now_pool)} companies in the pool")
-    else:
-        for t in now_pool:
-            if t not in prev_pool:
-                log("POOL_IN", t, note="now passes the financial gate")
-        for t in sorted(prev_pool - set(now_pool)):
-            r = rows.get(t, {})
-            if r.get("fund_reasons") is not None:        # judged, and failed
-                log("POOL_OUT", t, note="; ".join(r.get("fund_reasons") or [])[:200])
-    # a company we could not judge this run keeps its place
-    keep = {t for t in prev_pool if t in rows and rows[t].get("fund_reasons") is None
-            and not rows[t].get("in_pool")}
-    book["pool"] = sorted(set(now_pool) | keep)
-
-    # ---- existing positions
-    for t in list(book["open"].keys()):
-        pos = book["open"][t]
-        r = rows.get(t)
-        px = r.get("price") if r else None
-        if px is None:
-            pos["note"] = "no price this run"
-            continue
-        pos.pop("note", None)
-        pos["last"] = px
-        pos["peak"] = max(pos.get("peak", pos["entry"]), px)
-        gain = px / pos["entry"] - 1.0
-        if pos["peak"] / pos["entry"] - 1.0 >= R["breakeven_after"] and pos["stop"] < pos["entry"]:
-            pos["stop"] = pos["entry"]
-            pos["stop_note"] = "moved up to entry"
-
-        ma200 = (r.get("entry") or {}).get("ma200")
-        reason = None
-        if px <= pos["stop"]:
-            reason = ("stop hit" if pos["stop"] < pos["entry"]
-                      else "fell back to the entry price after a 15%+ gain")
-        elif ma200 and px < ma200 * R["trend_break"]:
-            reason = "closed more than 3% below its 200-day average"
-        elif not r.get("in_pool") and r.get("fund_reasons") is not None:
-            reason = "no longer passes the financial gate: " + \
-                     "; ".join(r.get("fund_reasons") or [])[:160]
-
-        if reason:
-            closed = {**pos, "ticker": t, "exit_date": as_of, "exit": px,
-                      "ret": round(gain, 4), "days": _days(pos["date"], as_of),
-                      "reason": reason}
-            book["closed"].insert(0, closed)
-            del book["open"][t]
-            log("SELL", t, price=px, ret=round(gain, 4), days=closed["days"],
-                note=reason, theme=pos.get("theme"))
-
-    # ---- new positions
-    # closed is newest-first: keep each company's LATEST exit, not its oldest
-    recently_sold: dict[str, str] = {}
-    for c in book["closed"]:
-        recently_sold.setdefault(c["ticker"], c["exit_date"])
-    for t, r in rows.items():
-        if t in book["open"] or not r.get("in_pool"):
-            continue
-        e = r.get("entry") or {}
-        if e.get("state") != "buy" or r.get("blocks") or not market_ok:
-            continue
-        if t in recently_sold and _days(recently_sold[t], as_of) < R["cooloff_days"]:
-            continue
-        book["open"][t] = {
-            "date": as_of, "entry": e["price"], "stop": e["stop"],
-            "stop0": e["stop"], "risk_pct": e["risk_pct"], "buy_max": e["buy_max"],
-            "setup": e["setup"], "why": e["why"], "theme": r.get("theme"),
-            "peak": e["price"], "last": e["price"],
-        }
-        log("BUY", t, price=e["price"], stop=e["stop"], note=e["why"],
-            setup=e["setup"], theme=r.get("theme"))
-
-    # ---- action for every open position
-    actions = {}
-    for t, pos in book["open"].items():
-        r = rows.get(t) or {}
-        e = r.get("entry") or {}
-        px = pos["last"]
-        age = _days(pos["date"], as_of)
-        blocks = list(r.get("blocks") or []) + ([] if market_ok else ["market is weak"])
-        fresh = e.get("state") == "buy"
-        in_window = (age <= R["buy_window_days"] and px <= pos["buy_max"]
-                     and px > pos["stop"] and e.get("state") in ("buy", "watch")
-                     and (e.get("ext") or 0) < 2.5)
-        if (fresh or in_window) and not blocks:
-            # a late buyer uses today's levels if the gate passes again today
-            actions[t] = {"action": "BUY", "fresh_today": fresh,
-                          "buy_max": e["buy_max"] if fresh else pos["buy_max"],
-                          "stop_for_buyer": e["stop"] if fresh else pos["stop"],
-                          "risk_for_buyer": (e["risk_pct"] if fresh
-                                             else round(1 - pos["stop"] / px, 4))}
-        else:
-            why = ("; ".join(blocks) if blocks and (fresh or in_window)
-                   else "price has moved past the buy zone" if px > pos["buy_max"]
-                   else "signal is more than six weeks old" if age > R["buy_window_days"]
-                   else "not in a buy zone now")
-            actions[t] = {"action": "HOLD", "no_add": why}
-        review = list(r.get("review") or [])
-        if age >= R["review_days"]:
-            review.insert(0, "held 12 months: re-check, then keep or take profit")
-        actions[t]["review"] = review
-        actions[t]["days"] = age
-
-    # ---- weekly digest (replaced if this date was already processed)
-    today = [x for x in ev if x["date"] == as_of]
-    digest = {
-        "date": as_of, "market_ok": market_ok,
-        "bought": [x["ticker"] for x in today if x["type"] == "BUY"],
-        "sold": [{"ticker": x["ticker"], "ret": x.get("ret")} for x in today if x["type"] == "SELL"],
-        "pool_in": [x["ticker"] for x in today if x["type"] == "POOL_IN"],
-        "pool_out": [x["ticker"] for x in today if x["type"] == "POOL_OUT"],
-        "buy_list": sorted(t for t, a in actions.items() if a["action"] == "BUY"),
-        "n_open": len(book["open"]), "n_pool": len(now_pool),
-    }
+        book["bench_start"] = bench
+        _log(book, as_of, "START", note="Book started with 1.0 in cash")
+    nav = value(book, px)
+    rel = (bench / book["bench_start"]) if (bench and book["bench_start"]) else None
     book["weeks"] = [w for w in book["weeks"] if w["date"] != as_of]
-    book["weeks"].insert(0, digest)
-
-    book["events"] = ev[-R["max_events"]:]
-    book["weeks"] = book["weeks"][:R["max_weeks"]]
-    book["closed"] = book["closed"][:R["max_closed"]]
+    book["weeks"].insert(0, {"date": as_of, "nav": round(nav, 5),
+                             "bench": None if rel is None else round(rel, 5),
+                             "n_open": len(book["open"]), "cash": round(book["cash"], 5)})
+    book["events"] = book["events"][-LIMITS["events"]:]
+    book["weeks"] = book["weeks"][:LIMITS["weeks"]]
+    book["closed"] = book["closed"][:LIMITS["closed"]]
+    book["reviews"] = book["reviews"][:LIMITS["reviews"]]
     book["last_run"] = as_of
-    return actions
 
 
 def stats(book: dict) -> dict:
-    c = book["closed"]
-    o = list(book["open"].values())
+    c, w = book["closed"], book["weeks"]
     wins = [x for x in c if x["ret"] > 0]
+    nav = w[0]["nav"] if w else 1.0
+    bench = w[0]["bench"] if w and w[0]["bench"] is not None else None
+    peak, mdd = 0.0, 0.0
+    for x in reversed(w):
+        peak = max(peak, x["nav"])
+        mdd = min(mdd, x["nav"] / peak - 1)
     return {
-        "started": book["started"],
-        "closed": len(c),
+        "started": book["started"], "nav": nav, "ret": round(nav - 1, 4),
+        "bench_ret": None if bench is None else round(bench - 1, 4),
+        "max_drawdown": round(mdd, 4), "closed": len(c),
         "win_rate": round(len(wins) / len(c), 3) if c else None,
-        "avg_ret": round(sum(x["ret"] for x in c) / len(c), 4) if c else None,
         "avg_win": round(sum(x["ret"] for x in wins) / len(wins), 4) if wins else None,
         "avg_loss": (round(sum(x["ret"] for x in c if x["ret"] <= 0) / (len(c) - len(wins)), 4)
                      if len(c) > len(wins) else None),
         "avg_days": round(sum(x["days"] for x in c) / len(c)) if c else None,
-        "open": len(o),
-        "open_avg_ret": (round(sum(p["last"] / p["entry"] - 1 for p in o) / len(o), 4)
-                         if o else None),
+        "open": len(book["open"]), "cash": round(book["cash"] / nav, 4) if nav else None,
     }

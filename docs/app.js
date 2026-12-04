@@ -232,3 +232,101 @@ function toggleOwned(t) {
 const zoneTag = z => !z ? '' : `<span class="tag ${z === 'leading' ? 's-pullback'
   : z === 'building' ? 's-extended' : z === 'avoid' ? 's-broken' : 's-neutral'}">${z}</span>`;
 
+
+// ---- line chart: indexed series (1.0 = start), crosshair + tooltip ----------
+// rows: [{d: 'YYYY-MM-DD', v: {key: number}}] oldest first
+// series: [{key, label, cls}] cls is s1/s2/s3 (colours defined in style.css)
+function lineChart(el, rows, series, opts = {}) {
+  el.innerHTML = '';
+  if (!rows || rows.length < 2) {
+    el.innerHTML = '<p class="hint">Not enough history to draw yet. The chart fills in week by week.</p>';
+    return;
+  }
+  const W = 1000, H = opts.height || 280, pl = 52, pr = 120, pt = 12, pb = 26;
+  const pw = W - pl - pr, ph = H - pt - pb, n = rows.length;
+  const vals = rows.flatMap(r => series.map(s => r.v[s.key])).filter(v => v != null && isFinite(v));
+  // round tick steps (in % points) so the axis reads +0%, +50%, +100% ...
+  const rawLo = Math.min(1, ...vals), rawHi = Math.max(1, ...vals);
+  const span = (rawHi - rawLo) * 100 || 5;
+  const step = [1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(s => span / s <= 5) || 2000;
+  // the plot hugs the data; ticks sit on round values inside it
+  let lo = Math.min(1, rawLo) - span / 100 * 0.04;
+  let hi = 1 + Math.ceil((rawHi - 1) * 100 / step) * step / 100;
+  if (hi - rawHi < step / 400) hi += step / 100;
+  const tick0 = 1 + Math.ceil((lo - 1) * 100 / step) * step / 100;
+  const X = i => pl + (n === 1 ? 0 : i / (n - 1) * pw);
+  const Y = v => pt + (1 - (v - lo) / (hi - lo)) * ph;
+  const fmt = v => (v >= 1 ? '+' : '') + ((v - 1) * 100).toFixed(Math.abs(v - 1) < 0.1 && Math.abs(v - 1) > 1e-9 ? 1 : 0) + '%';
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', opts.label || 'Growth of 1.0 over time');
+  const add = (tag, attrs, text) => {
+    const e = document.createElementNS(ns, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    svg.appendChild(e); return e;
+  };
+  // grid: 5 recessive lines, baseline (start value) emphasised
+  for (let v = tick0; v <= hi + 1e-9; v += step / 100) {
+    add('line', { x1: pl, x2: pl + pw, y1: Y(v), y2: Y(v), class: 'grid' });
+    add('text', { x: pl - 8, y: Y(v) + 4, 'text-anchor': 'end', class: 'axis' }, fmt(v));
+  }
+  add('line', { x1: pl, x2: pl + pw, y1: Y(1), y2: Y(1), class: 'base' });
+  const xstep = Math.max(1, Math.floor(n / 6));
+  for (let i = 0; i < n; i += xstep)
+    add('text', { x: X(i), y: H - 6, 'text-anchor': 'middle', class: 'axis' },
+      new Date(rows[i].d + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'short', year: '2-digit', timeZone: 'UTC' }));
+  // lines + end labels (identity is never colour alone)
+  const ends = [];
+  series.forEach(s => {
+    const pts = rows.map((r, i) => r.v[s.key] == null ? null : `${X(i).toFixed(1)},${Y(r.v[s.key]).toFixed(1)}`)
+      .filter(Boolean).join(' ');
+    add('polyline', { points: pts, class: 'ln ' + s.cls });
+    const last = [...rows].reverse().find(r => r.v[s.key] != null);
+    if (last) ends.push({ s, y: Y(last.v[s.key]), v: last.v[s.key] });
+  });
+  ends.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
+  ends.forEach(e => {
+    add('circle', { cx: pl + pw + 8, cy: e.y - 4, r: 4, class: 'dotc ' + e.s.cls });
+    add('text', { x: pl + pw + 16, y: e.y, class: 'endl' }, `${e.s.label} ${fmt(e.v)}`);
+  });
+  // crosshair
+  const hair = add('line', { x1: 0, x2: 0, y1: pt, y2: pt + ph, class: 'hair', visibility: 'hidden' });
+  const hit = add('rect', { x: pl, y: pt, width: pw, height: ph, fill: 'transparent' });
+  el.appendChild(svg);
+  const tip = document.createElement('div');
+  tip.className = 'tip'; tip.hidden = true; el.appendChild(tip);
+  el.style.position = 'relative';
+  const show = evt => {
+    const r = svg.getBoundingClientRect();
+    const x = (evt.clientX - r.left) / r.width * W;
+    const i = Math.max(0, Math.min(n - 1, Math.round((x - pl) / pw * (n - 1))));
+    hair.setAttribute('x1', X(i)); hair.setAttribute('x2', X(i)); hair.setAttribute('visibility', 'visible');
+    tip.textContent = '';
+    const h = document.createElement('div'); h.className = 'tiph'; h.textContent = dfmt(rows[i].d); tip.appendChild(h);
+    series.forEach(s => {
+      const v = rows[i].v[s.key];
+      const line = document.createElement('div'); line.className = 'tipr';
+      const sw = document.createElement('span'); sw.className = 'sw ' + s.cls;
+      const b = document.createElement('strong'); b.textContent = v == null ? '—' : fmt(v);
+      const l = document.createElement('span'); l.textContent = ' ' + s.label;
+      line.append(sw, b, l); tip.appendChild(line);
+    });
+    tip.hidden = false;
+    const px = X(i) / W * r.width;
+    tip.style.left = Math.min(Math.max(px + 12, 0), r.width - 180) + 'px';
+    tip.style.top = '8px';
+  };
+  hit.addEventListener('pointermove', show);
+  hit.addEventListener('pointerleave', () => { tip.hidden = true; hair.setAttribute('visibility', 'hidden'); });
+}
+
+// value label with its meaning carried by text, not only colour
+const valTag = l => !l ? '' : `<span class="tag ${l === 'good value' ? 's-pullback' : l === 'expensive' || l === 'priced for perfection' ? 's-broken' : 's-neutral'}">${l}</span>`;
+// three thin bars for the score parts
+const parts = x => `<div class="parts" title="Quality ${num(x.quality, 0)} · Value ${num(x.value, 0)} · Technical ${num(x.tech, 0)}">
+  ${[['Q', x.quality], ['V', x.value], ['T', x.tech]].map(([k, v]) =>
+    `<span class="pt"><em>${k}</em><i><b style="width:${v == null ? 0 : Math.max(2, Math.min(100, v))}%"></b></i><span>${v == null ? '—' : Math.round(v)}</span></span>`).join('')}</div>`;

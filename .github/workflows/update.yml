@@ -118,7 +118,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, sys, glob, datetime
-          files = glob.glob("docs/data/*.json")
+          files = [f for f in glob.glob("docs/data/*.json") if "backtest_" not in f]
           if not files:
               print("::error::No site data in docs/data/. Open the 'Refresh snapshots' step above to see why.")
               sys.exit(1)
@@ -129,7 +129,7 @@ jobs:
               age = (datetime.date.today() - datetime.date.fromisoformat(d["data_through"])).days
               print(f"{f}: data through {d['data_through']} ({age}d old), "
                     f"pool {c['pool']} of {c['universe']} ({c['judged']} judged), "
-                    f"buy {c['buy']}, hold {c['hold']}, watch {c['watch']}")
+                    f"basket {c['held']} positions, {c['eligible']} eligible")
               if age > 10:
                   print(f"::warning::{f} data is {age} days old")
               if c["judged"] < c["universe"] * 0.5:

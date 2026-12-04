@@ -6,8 +6,12 @@ Each theme needs enough members that (a) breadth is a stable percentage and
 Target 25-32 names per theme. Below about 12, one stock crossing its moving
 average swings breadth by 8+ points and the oscillator is mostly noise.
 
-Tickers are Yahoo symbols. Indian names need .NS. After the first fetch, check
-the coverage warnings -- a silently missing name shrinks a theme.
+Tickers are Yahoo symbols. Indian names need .NS. The site lists any ticker that
+has stopped trading under that symbol; rename or remove it here.
+
+Changes made in December 2026: ZOMATO -> ETERNAL, AMARAJABAT -> ARE&M,
+TATAMOTORS -> TMPV (passenger-vehicle business after the demerger), SWN -> EXE.
+Removed after acquisitions: HES, MRO, DFS, X.
 """
 
 INDIA_THEMES = {
@@ -54,11 +58,11 @@ INDIA_THEMES = {
         "IIFL.NS", "CREDITACC.NS",
     ],
     "Auto & ancillaries": [
-        "MARUTI.NS", "M&M.NS", "TATAMOTORS.NS", "BAJAJ-AUTO.NS", "HEROMOTOCO.NS",
+        "MARUTI.NS", "M&M.NS", "TMPV.NS", "BAJAJ-AUTO.NS", "HEROMOTOCO.NS",
         "TVSMOTOR.NS", "EICHERMOT.NS", "ASHOKLEY.NS", "BOSCHLTD.NS",
         "MOTHERSON.NS", "BALKRISIND.NS", "EXIDEIND.NS", "SONACOMS.NS",
         "ENDURANCE.NS", "UNOMINDA.NS", "BHARATFORG.NS", "MRF.NS", "APOLLOTYRE.NS",
-        "CEATLTD.NS", "JKTYRE.NS", "AMARAJABAT.NS", "SUNDRMFAST.NS",
+        "CEATLTD.NS", "JKTYRE.NS", "ARE&M.NS", "SUNDRMFAST.NS",
         "TIINDIA.NS", "CRAFTSMAN.NS", "SANSERA.NS", "ESCORTS.NS", "SUPRAJIT.NS",
         "LUMAXTECH.NS", "GABRIEL.NS", "SCHAEFFLER.NS",
     ],
@@ -67,7 +71,7 @@ INDIA_THEMES = {
         "PERSISTENT.NS", "COFORGE.NS", "MPHASIS.NS", "LTTS.NS", "KPITTECH.NS",
         "TATAELXSI.NS", "CYIENT.NS", "SONATSOFTW.NS", "BIRLASOFT.NS",
         "ZENSARTECH.NS", "MASTEK.NS", "HAPPSTMNDS.NS", "TATATECH.NS",
-        "ECLERX.NS", "NEWGEN.NS", "INTELLECT.NS", "ZOMATO.NS", "PAYTM.NS",
+        "ECLERX.NS", "NEWGEN.NS", "INTELLECT.NS", "ETERNAL.NS", "PAYTM.NS",
         "POLICYBZR.NS", "NAUKRI.NS", "AFFLE.NS", "ROUTE.NS", "IDEAFORGE.NS",
         "CARTRADE.NS",
     ],
@@ -98,13 +102,13 @@ US_THEMES = {
     "Banks & financials": [
         "JPM", "BAC", "WFC", "C", "GS", "MS", "USB", "PNC", "TFC", "SCHW",
         "BLK", "AXP", "COF", "FITB", "RF", "KEY", "CFG", "HBAN", "MTB",
-        "ZION", "CMA", "ALLY", "SYF", "DFS", "NTRS", "STT", "BK", "FHN",
+        "ZION", "CMA", "ALLY", "SYF", "NTRS", "STT", "BK", "FHN",
         "WAL", "EWBC",
     ],
     "Energy": [
         "XOM", "CVX", "COP", "EOG", "SLB", "PSX", "MPC", "VLO", "OXY", "HAL",
-        "DVN", "FANG", "WMB", "KMI", "OKE", "BKR", "HES", "MRO", "APA",
-        "CTRA", "EQT", "AR", "RRC", "SWN", "MTDR", "PR", "CHRD", "NOV",
+        "DVN", "FANG", "WMB", "KMI", "OKE", "BKR", "APA",
+        "CTRA", "EQT", "AR", "RRC", "EXE", "MTDR", "PR", "CHRD", "NOV",
         "FTI", "TRGP",
     ],
     "Industrials & defence": [
@@ -127,7 +131,7 @@ US_THEMES = {
     "Materials & miners": [
         "LIN", "SHW", "FCX", "NEM", "ECL", "APD", "NUE", "STLD", "DOW", "PPG",
         "VMC", "MLM", "CF", "MOS", "ALB", "IFF", "LYB", "EMN", "CE", "RPM",
-        "AVY", "PKG", "IP", "SEE", "AA", "X", "CLF", "RS", "CRS", "ATI",
+        "AVY", "PKG", "IP", "SEE", "AA", "CLF", "RS", "CRS", "ATI",
     ],
 }
 

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#EFF1EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121714" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Quality basket">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<title>Backtest</title>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <a href="index.html">Basket</a>
+  <a href="pool.html">Quality pool</a>
+  <a href="history.html">History</a>
+  <a href="backtest.html" class="active">Backtest</a>
+</nav>
+<header><h1>Backtest</h1><div class="sub" id="bt-stamp">Loading…</div></header>
+<div id="market-chips" class="chips"></div>
+
+<div class="warn"><strong>Read this before the numbers.</strong> This replays the monthly basket rules on
+real past prices, but only the price-based half: sector ranking, the technical score, the buy and hold
+rules, 10 positions, 4 per sector, the 25% crash stop and the market filter. It <strong>cannot</strong>
+test the financial gate or the valuation penalty, because free data has no record of what the statements
+said in past years. The company list is today's list, so companies that collapsed earlier are missing,
+which flatters every line on the chart. Judge the strategy against the <strong>equal-weight</strong> line,
+which carries the same bias, more than against the index. Costs of 0.2% per trade are included; tax is not.</div>
+
+<div id="variant" class="chips"></div>
+<div class="card">
+  <h2 id="bt-title">Growth of 1.0</h2>
+  <div id="bt-chart" class="chart"></div>
+</div>
+<div class="card"><h2>Summary</h2><div class="scroll"><table id="bt-stats"></table></div>
+  <p class="picknote" id="bt-activity"></p></div>
+<div class="card"><h2>Year by year</h2><div class="scroll"><table id="bt-years"></table></div></div>
+<footer>A test of rules on past prices, not a forecast. Not investment advice.</footer>
+</div>
+<script src="app.js"></script>
+<script>
+let BTD = {}, variant = 'leading';
+async function loadBT(m) {
+  if (BTD[m]) return BTD[m];
+  if (location.protocol === 'file:') throw Object.assign(new Error('Open this over http.'), { kind: 'file-protocol' });
+  const r = await fetch(`data/backtest_${m}.json?v=${Date.now()}`);
+  if (!r.ok) throw Object.assign(new Error('No backtest has been run for this market yet.'), { kind: 'missing' });
+  return (BTD[m] = await r.json());
+}
+function paint(B) {
+  const v = B.variants[variant];
+  if (!v || v.error) {
+    document.getElementById('bt-chart').innerHTML = `<p class="hint">${esc(v ? v.error : 'No result.')}</p>`;
+    return;
+  }
+  document.getElementById('bt-title').textContent = `Growth of 1.0, ${dfmt(v.from)} to ${dfmt(v.to)}, ${v.companies} companies`;
+  lineChart(document.getElementById('bt-chart'), v.series.map(p => ({ d: p.d, v: { s: p.s, b: p.b, e: p.e } })),
+    [{ key: 's', label: 'Strategy', cls: 's1' }, { key: 'b', label: B.bench_name, cls: 's2' },
+     { key: 'e', label: 'Equal weight', cls: 's3' }], { height: 320, label: 'Backtest growth of 1.0' });
+  const st = v.stats, rows = [['Strategy', st.strategy], [B.bench_name, st.index], ['Equal weight, all companies', st.equal_weight]];
+  document.getElementById('bt-stats').innerHTML = `<thead><tr><th></th><th class="num">Total</th><th class="num">A year</th>
+    <th class="num">Volatility</th><th class="num">Worst fall</th><th class="num">Worst month</th><th class="num">Months beating index</th></tr></thead><tbody>` +
+    rows.map(([n, s]) => `<tr><td><strong>${esc(n)}</strong></td><td class="num ${cls(s.total)}">${sgn(s.total, 0)}</td>
+      <td class="num ${cls(s.cagr)}"><strong>${sgn(s.cagr)}</strong></td><td class="num">${pct(s.vol, 0)}</td>
+      <td class="num neg">${pct(s.max_dd, 0)}</td><td class="num neg">${pct(s.worst_month, 1)}</td>
+      <td class="num">${s.months_beating == null ? '—' : pct(s.months_beating, 0)}</td></tr>`).join('') + '</tbody>';
+  const a = v.activity;
+  document.getElementById('bt-activity').innerHTML = `On average ${a.avg_positions} positions and ${pct(a.avg_cash, 0)} in cash.
+    ${a.replaced_per_month} names replaced a month at reviews (an average hold of about
+    ${a.replaced_per_month ? Math.round(10 / a.replaced_per_month) : '—'} months). ${a.crash_stops} crash stops fired.`;
+  const yrs = Object.keys(v.yearly.strategy);
+  document.getElementById('bt-years').innerHTML = `<thead><tr><th>Year</th><th class="num">Strategy</th>
+    <th class="num">${esc(B.bench_name)}</th><th class="num">Equal weight</th><th class="num">Strategy minus index</th></tr></thead><tbody>` +
+    yrs.map(y => { const s = v.yearly.strategy[y], b = v.yearly.index[y], e = v.yearly.equal_weight[y];
+      return `<tr><td>${y}</td><td class="num ${cls(s)}">${sgn(s)}</td><td class="num ${cls(b)}">${sgn(b)}</td>
+        <td class="num ${cls(e)}">${sgn(e)}</td><td class="num ${cls(s - b)}"><strong>${sgn(s - b)}</strong></td></tr>`; }).join('') + '</tbody>';
+}
+async function render() {
+  const B = await loadBT(market);
+  document.getElementById('bt-stamp').innerHTML = `<span>Run on prices through&nbsp;<b>${esc(B.data_through)}</b>&nbsp;</span><span class="dim">· rerun every week</span>`;
+  document.getElementById('variant').innerHTML = [['leading', 'As it runs: leading sectors first'], ['any', 'Same rules, any sector']]
+    .map(([k, l]) => `<button class="chip" aria-pressed="${k === variant}" data-v="${k}">${l}</button>`).join('');
+  document.querySelectorAll('#variant .chip').forEach(b => b.onclick = () => {
+    variant = b.dataset.v;
+    document.querySelectorAll('#variant .chip').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === variant));
+    paint(B); });
+  paint(B);
+}
+marketChips(() => render().catch(showErr));
+function showErr(e) { document.getElementById('bt-stamp').textContent = 'No data loaded';
+  document.getElementById('bt-chart').innerHTML = failureHtml(e, market); }
+render().catch(showErr);
+</script>
+</body>
+</html>

@@ -6,274 +6,176 @@
 <meta name="theme-color" content="#EFF1EC" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121714" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Quality pool">
+<meta name="apple-mobile-web-app-title" content="Quality basket">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
-<title>This month's plan</title>
+<title>This month's basket</title>
 </head>
 <body>
 <div class="wrap">
-
 <nav>
-  <a href="index.html" class="active">Plan</a>
+  <a href="index.html" class="active">Basket</a>
   <a href="pool.html">Quality pool</a>
   <a href="history.html">History</a>
+  <a href="backtest.html">Backtest</a>
 </nav>
-
 <header>
-  <h1>What to do now</h1>
+  <h1 id="title">This month's basket</h1>
   <div class="sub" id="stamp">Loading…</div>
 </header>
-
 <div id="market-chips" class="chips"></div>
 <div id="warnings"></div>
 <div id="regime"></div>
 
-<div class="controls">
-  <div>
-    <span class="lbl">Show what changed in the last</span>
-    <span id="window-chips" class="chips inline"></span>
+<div id="headline"></div>
+<div id="actions"></div>
+
+<div class="card" id="basket-card">
+  <h2>The basket</h2>
+  <p class="hint" id="basket-hint"></p>
+  <div class="controls" style="margin:4px 0 12px">
+    <label class="cap"><span class="lbl">Your capital for this market (stays on this device)</span>
+      <span class="capin"><span id="cur"></span><input id="capital" type="number" min="0" step="1000" inputmode="numeric" placeholder="optional"></span></label>
   </div>
-  <label class="cap">
-    <span class="lbl">Your capital for this market (stays on this device)</span>
-    <span class="capin"><span id="cur"></span><input id="capital" type="number" min="0" step="1000" inputmode="numeric" placeholder="optional"></span>
-  </label>
+  <div class="scroll"><table id="basket"></table></div>
+  <p class="picknote"><strong>Score</strong> = 50% fundamental quality (Q) + 30% value for the price (V)
+  + 20% technical strength (T). <strong>Value</strong> compares today's P/E with the company's own profit
+  growth (PEG) and with its sector; expensive stocks lose points, and anything priced for perfection is
+  not bought at all. <strong>Stop</strong> is a standing order 25% under the entry: place it with your
+  broker. It is the only thing that sells between monthly reviews.</p>
 </div>
 
-<div id="summary-line" class="sumline"></div>
-<div id="sell"></div>
-<div id="buy"></div>
-<div id="hold"></div>
-<div id="watch"></div>
-<div id="score"></div>
+<div class="card" id="runners-card">
+  <h2>Next in line</h2>
+  <p class="hint">Passed every gate but did not fit: the basket was full, or its sector already had 4.
+  These fill the next free slots. Do not buy them ahead of the review.</p>
+  <div class="scroll"><table id="runners"></table></div>
+</div>
+
+<div class="card" id="blocked-card">
+  <h2>Strong companies left out, and why</h2>
+  <p class="hint">Highest quality scores that pass the financial gate but are not bought this month.</p>
+  <div class="scroll"><table id="blocked"></table></div>
+</div>
 
 <footer>
-  <strong>How to read this page.</strong> Sell what the red block lists, if you own it. Buy from
-  the green block only up to the "buy up to" price, and place the stop the same day. Leave the
-  holds alone. Everything else is waiting. The book records signals at that day's closing
-  price, ignores costs and tax, and is a paper record, not your account. A screen for your own
-  research, not advice. Nothing here is ordered or executed.
+  <strong>How to use this page.</strong> Once a month, after the review: sell what the review sold,
+  buy the new names up to the "buy up to" price, and place a 25% stop on each. Between reviews do
+  nothing unless a crash stop fires. The basket's results are a paper record at review-day closing
+  prices, without costs or tax. A screen for your own research, not advice.
 </footer>
-
 </div>
 <script src="app.js"></script>
 <script>
-let windowDays = 35;
 let D = null;
+const peCell = x => x.pe == null ? '<span class="muted">no data</span>'
+  : `${num(x.pe, 0)}${x.peg != null ? `<div class="sm muted">PEG ${num(x.peg, 1)}${x.rel_pe != null ? ` · ${num(x.rel_pe, 1)}x sector` : ''}</div>` : ''}`;
 
-function cutoff() {
-  if (windowDays === 'visit') return store.get('prev-visit-' + market, null);
-  const t = new Date(D.data_through + 'T00:00:00Z').getTime() - windowDays * 86400000;
-  return new Date(t).toISOString().slice(0, 10);
+function renderHeadline() {
+  const s = D.stats, r = D.review;
+  const month = r ? new Date(r.date + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+  document.getElementById('title').textContent = r ? `${month} basket` : "This month's basket";
+  document.getElementById('headline').innerHTML = `<div class="stats">
+    <div class="stat"><div class="k">Basket since ${dfmt(s.started)}</div><div class="v ${cls(s.ret)}">${sgn(s.ret)}</div></div>
+    <div class="stat"><div class="k">${esc(D.bench_name)} same period</div><div class="v ${cls(s.bench_ret)}">${sgn(s.bench_ret)}</div></div>
+    <div class="stat"><div class="k">Positions</div><div class="v">${D.basket.length} / ${D.config.n_positions}</div></div>
+    <div class="stat"><div class="k">In cash</div><div class="v">${pct(D.cash, 0)}</div></div>
+    <div class="stat"><div class="k">Last review</div><div class="v" style="font-size:17px">${r ? dfmt(r.date) : '—'}</div></div>
+    <div class="stat"><div class="k">Next review</div><div class="v" style="font-size:17px">${esc(D.next_review)}</div></div>
+  </div>`;
 }
 
-function ownBtn(t, set) {
-  const on = set.has(t);
-  return `<button class="own ${on ? 'on' : ''}" data-own="${t}" aria-pressed="${on}"
-    title="Mark the ones you actually hold. Stays on this device.">${on ? '★ mine' : '☆ mine'}</button>`;
+function renderActions() {
+  const r = D.review, el = document.getElementById('actions');
+  if (!r) { el.innerHTML = ''; return; }
+  const since = D.since_review || [];
+  const li = a => a.length ? '<ul>' + a.join('') + '</ul>' : '<p class="sm muted">nothing</p>';
+  el.innerHTML = `<div class="card"><h2>What to do after the ${dfmt(r.date)} review</h2>
+    ${r.note ? `<p class="hint">${esc(r.note)}</p>` : ''}
+    <div class="actbox">
+      <div class="act sell"><h3>Sell</h3>${li(r.sold.map(([t, why]) => `<li><strong>${short(t)}</strong> <span class="sm muted">${esc(why)}</span></li>`)
+        .concat(since.map(e => `<li><strong>${short(e.ticker)}</strong> <span class="sm neg">crash stop on ${dfmt(e.day || e.date)}, ${sgn(e.ret)}</span></li>`)))}</div>
+      <div class="act buy"><h3>Buy</h3>${li(r.bought.map(t => {
+        const x = D.basket.find(b => b.ticker === t);
+        return `<li><strong>${short(t)}</strong>${x ? ` <span class="sm muted">up to ${money(x.buy_up_to)}, stop ${money(x.stop)}</span>` : ' <span class="sm muted">already stopped out</span>'}</li>`; }))}</div>
+      <div class="act keep"><h3>Keep</h3>${li(r.kept.map(t => `<li>${short(t)}</li>`))}</div>
+    </div>
+    ${D.review_ran_today ? '' : `<p class="picknote">The review ran on ${dfmt(r.date)}. If prices have since moved above "buy up to", wait for the next review rather than chase.</p>`}
+  </div>`;
 }
 
-function renderSell(co, mine) {
-  const rows = D.sold.filter(x => !co || x.exit_date >= co);
-  const el = document.getElementById('sell');
-  if (!rows.length) {
-    el.innerHTML = `<div class="zone zone-neutral"><div class="head"><h2>Sell</h2>
-      <span class="n">nothing</span><span class="what">No exit rule fired in this period.</span></div></div>`;
-    return;
-  }
-  el.innerHTML = `<div class="zone zone-avoid"><div class="head"><h2>Sell</h2>
-    <span class="n">${rows.length} exit${rows.length > 1 ? 's' : ''} in this period</span>
-    <span class="what">An exit rule fired. If you own it, sell it. The rule already decided; waiting
-    for it to come back is how small losses become large ones.</span></div>
-    <div class="body"><div class="scroll"><table><thead><tr><th>Company</th><th>Sold on</th>
-    <th>Why</th><th class="num">Bought</th><th class="num">Entry</th><th class="num">Exit</th>
-    <th class="num">Result</th><th class="num">Held</th></tr></thead><tbody>` +
-    rows.map(x => `<tr class="${mine.has(x.ticker) ? 'mine' : ''}">
-      <td><strong>${short(x.ticker)}</strong>${mine.has(x.ticker) ? ' <span class="tag s-broken">you own this</span>' : ''}
-        <div class="sm muted">${esc(x.theme)}</div></td>
-      <td>${dfmt(x.exit_date)}</td><td class="wrapcell">${esc(x.reason)}</td>
-      <td class="num">${dfmt(x.date)}</td><td class="num">${money(x.entry)}</td>
-      <td class="num">${money(x.exit)}</td>
-      <td class="num ${cls(x.ret)}"><strong>${sgn(x.ret)}</strong></td>
-      <td class="num">${x.days}d</td></tr>`).join('') + `</tbody></table></div></div></div>`;
-}
-
-function renderBuy(co, mine) {
-  const el = document.getElementById('buy');
+function renderBasket() {
   const cap = parseFloat(document.getElementById('capital').value) || 0;
-  if (!D.regime.ok && !D.buy.length) {
-    el.innerHTML = `<div class="zone zone-neutral"><div class="head"><h2>Buy</h2><span class="n">nothing</span>
-      <span class="what">The market is below its 200-day average, so no new buys are opened.
-      Doing nothing is the instruction.</span></div></div>`;
-    return;
-  }
-  if (!D.buy.length) {
-    el.innerHTML = `<div class="zone zone-neutral"><div class="head"><h2>Buy</h2><span class="n">nothing</span>
-      <span class="what">No pool company is in a buy zone today. ${D.counts.watch} are on the watch
-      list below with the price that would change that.</span></div></div>`;
-    return;
-  }
-  el.innerHTML = `<div class="zone zone-lead"><div class="head"><h2>Buy</h2>
-    <span class="n">${D.buy.length} in a buy zone</span>
-    <span class="what">Passed the financial gate and the entry gate, best first. Buy at or below
-    <strong>buy up to</strong>; above it, skip and wait. Fill your free slots from the top: aim for
-    10 to 15 positions in total and no more than 3 from one sector.</span></div>
-    <div class="body"><div class="scroll"><table><thead><tr><th>#</th><th>Company</th>
-    <th class="num">Price</th><th class="num">Buy up to</th><th class="num">Stop</th>
-    <th class="num">Risk</th><th class="num">Size</th>${cap ? '<th class="num">Amount</th><th class="num">Shares</th><th class="num">Loss if stopped</th>' : ''}
-    <th class="num">Quality</th><th>Signal</th><th></th></tr></thead><tbody>` +
-    D.buy.map((x, i) => {
-      const amt = cap * x.weight, qty = Math.floor(amt / x.price);
-      const isNew = !co || x.signal_date >= co;
-      const late = x.signal_date !== D.data_through && x.ret != null && Math.abs(x.ret) > 0.0005;
-      return `<tr class="${mine.has(x.ticker) ? 'mine' : ''}">
-      <td>${i + 1}</td>
-      <td><strong>${short(x.ticker)}</strong> ${isNew ? '<span class="tag s-pullback">new</span>' : ''}
-        <div class="sm muted">${esc(x.theme)} ${zoneTag(x.zone)}</div>
-        <div class="sm">${esc(x.why)}</div>
-        <div class="sm muted">Sales ${sgn(x.rev_cagr, 0)} a year, profit ${sgn(x.ni_cagr, 0)}, return on capital ${pct(x.ret_cap, 0)}${
-          x.fwd && x.coverage !== 'none' ? ' · ' + esc(x.fwd) : ''}</div>
-        ${(x.review || []).map(r => `<div class="sm neg">Check: ${esc(r)}</div>`).join('')}</td>
-      <td class="num">${money(x.price)}</td>
-      <td class="num pos"><strong>${money(x.buy_max)}</strong></td>
-      <td class="num neg">${money(x.buy_stop)}</td>
-      <td class="num">${pct(x.risk_pct)}</td>
-      <td class="num"><strong>${pct(x.weight, 0)}</strong></td>
-      ${cap ? `<td class="num">${money(amt, 0)}</td><td class="num"><strong>${qty}</strong></td>
-               <td class="num neg">${money(qty * x.price * x.risk_pct, 0)}</td>` : ''}
-      <td class="num">${num(x.quality, 0)}</td>
-      <td class="sm">${x.again ? 'Fresh entry today'
-            : late ? 'Still in its buy zone' : 'New today'}
-        <div class="muted">${x.signal_date === D.data_through ? '' : `in the book since ${dfmt(x.signal_date)}${late ? ', ' + sgn(x.ret) : ''}`}</div></td>
-      <td>${ownBtn(x.ticker, mine)}</td></tr>`;
-    }).join('') + `</tbody></table></div>
-    <p class="picknote"><strong>Size</strong> is the share of your capital that puts about 1% of it at
-    risk if the stop is hit, capped at 10% per position. ${cap ? '' : 'Enter your capital above to see amounts and share counts. '}
-    <strong>Stop</strong> starts 7% to 15% under the entry and moves up to your entry price once the
-    position is 15% ahead.</p></div></div>`;
-}
-
-function renderHold(mine) {
-  const el = document.getElementById('hold');
-  if (!D.hold.length) { el.innerHTML = ''; return; }
-  el.innerHTML = `<div class="zone zone-neutral"><div class="head"><h2>Hold</h2>
-    <span class="n">${D.hold.length} position${D.hold.length > 1 ? 's' : ''}</span>
-    <span class="what">Bought earlier, nothing has broken. Do nothing, and do not add: the price has
-    left the buy zone. The bar shows the 6 to 12 month window.</span></div>
-    <div class="body"><div class="scroll"><table id="hold-table"><thead><tr><th>Company</th>
-    <th>Bought</th><th class="num">Entry</th><th class="num">Now</th><th class="num">Result</th>
-    <th class="num">Stop</th><th data-nosort>Held</th><th>Note</th><th data-nosort></th></tr></thead><tbody>` +
-    D.hold.map(x => {
-      const w = Math.min(100, x.days / 365 * 100);
-      return `<tr class="${mine.has(x.ticker) ? 'mine' : ''}">
-      <td data-sort="${x.ticker}"><strong>${short(x.ticker)}</strong><div class="sm muted">${esc(x.theme)}</div></td>
-      <td data-sort="${x.signal_date}">${dfmt(x.signal_date)}</td>
-      <td class="num" data-sort="${x.entry}">${money(x.entry)}</td>
-      <td class="num" data-sort="${x.price}">${money(x.price)}</td>
-      <td class="num ${cls(x.ret)}" data-sort="${x.ret}"><strong>${sgn(x.ret)}</strong></td>
-      <td class="num" data-sort="${x.stop}">${money(x.stop)}${x.stop_note ? '<div class="sm muted">at entry</div>' : ''}</td>
-      <td data-nosort><div class="holdbar" title="${x.days} days held"><i style="width:${w}%"></i><span class="m6"></span></div>
-        <div class="sm muted">${x.days}d</div></td>
-      <td class="sm wrapcell">${(x.review || []).map(r => `<div class="neg">Check: ${esc(r)}</div>`).join('')}
-        ${x.note ? `<div class="neg">${esc(x.note)}</div>` : ''}<span class="muted">${esc(x.no_add || '')}</span></td>
-      <td data-nosort>${ownBtn(x.ticker, mine)}</td></tr>`;
-    }).join('') + `</tbody></table></div></div></div>`;
-  makeSortable(document.getElementById('hold-table'));
-}
-
-function renderWatch() {
-  const el = document.getElementById('watch');
-  const nr = D.not_ready || [];
-  if (!D.watch.length && !nr.length) { el.innerHTML = ''; return; }
-  el.innerHTML = `<div class="zone zone-build"><div class="head"><h2>Watch</h2>
-    <span class="n">${D.watch.length} waiting for an entry</span>
-    <span class="what">In the quality pool, trend healthy, price not in a buy zone yet. The last column
-    is the level to set as a price alert with your broker.</span></div>
-    <div class="body">${D.watch.length ? `<div class="scroll"><table id="watch-table"><thead><tr><th>Company</th>
-    <th class="num">Quality</th><th class="num">Price</th><th>Why not yet</th><th>Becomes a buy on</th>
-    <th class="num">Alert at</th></tr></thead><tbody>` +
-    D.watch.map(x => `<tr>
-      <td data-sort="${x.ticker}"><strong>${short(x.ticker)}</strong><div class="sm muted">${esc(x.theme)} ${zoneTag(x.zone)}</div></td>
-      <td class="num" data-sort="${x.quality ?? ''}">${num(x.quality, 0)}</td>
+  document.getElementById('basket-hint').textContent = D.basket.length
+    ? `Ranked by today's score. New names are bought at the review; kept names are left alone so winners can run.`
+    : 'Empty. No company passed every gate at the last review, or the market was in a downtrend.';
+  const el = document.getElementById('basket');
+  if (!D.basket.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<thead><tr><th>#</th><th>Company</th><th data-nosort>Score</th><th class="num">Total</th>
+    <th class="num">P/E</th><th class="num">Price</th><th class="num">Entry</th><th class="num">Result</th>
+    <th class="num">Stop</th><th class="num">Weight now</th>${cap ? '<th class="num">Amount</th><th class="num">Shares</th>' : ''}</tr></thead><tbody>` +
+    D.basket.map((x, i) => {
+      const amt = cap * 0.1, qty = x.price ? Math.floor(amt / x.price) : 0;
+      return `<tr>
+      <td data-sort="${i + 1}">${i + 1}</td>
+      <td data-sort="${x.ticker}" class="wrapcell"><strong>${short(x.ticker)}</strong>
+        ${x.new ? '<span class="tag s-pullback">buy</span>' : '<span class="tag s-neutral">keep</span>'} ${valTag(x.value_label)}
+        <div class="sm muted">${esc(x.sector)} ${zoneTag(x.zone)}</div>
+        <div class="sm">${esc(x.why || '')}</div>
+        ${x.fwd && x.coverage !== 'none' ? `<div class="sm muted">${esc(x.fwd)}</div>` : ''}
+        ${x.note ? `<div class="sm">${esc(x.note)}</div>` : ''}
+        ${x.warn ? `<div class="sm neg"><strong>Warning:</strong> ${esc(x.warn)}. It will be sold at the next review unless this clears.</div>` : ''}
+        ${x.new ? `<div class="sm pos">Buy up to <strong>${money(x.buy_up_to)}</strong></div>` : `<div class="sm muted">held since ${dfmt(x.entry_date)}</div>`}</td>
+      <td data-nosort>${parts(x)}</td>
+      <td class="num" data-sort="${x.final ?? ''}"><strong>${num(x.final, 0)}</strong></td>
+      <td class="num" data-sort="${x.pe ?? ''}">${peCell(x)}</td>
       <td class="num" data-sort="${x.price ?? ''}">${money(x.price)}</td>
-      <td class="sm wrapcell" data-sort="${esc(x.why)}">${esc(x.why)}${x.blocked ? `<div class="neg">also: ${esc(x.blocked)}</div>` : ''}</td>
-      <td class="sm wrapcell" data-sort="${esc(x.wait_for)}">${esc(x.wait_for)}</td>
-      <td class="num" data-sort="${x.alert ?? ''}">${x.alert ? `<strong>${money(x.alert)}</strong><div class="sm muted">${x.alert_dir === 'below' ? 'or lower' : 'or higher'}</div>` : '—'}</td>
-    </tr>`).join('') + `</tbody></table></div>` : ''}
-    ${nr.length ? `<details class="nr"><summary>${nr.length} more pool compan${nr.length > 1 ? 'ies are' : 'y is'} falling right now and not considered</summary>
-      <p class="sm">${nr.map(x => `<strong>${short(x.ticker)}</strong> <span class="muted">(${esc(x.why)})</span>`).join(' · ')}</p></details>` : ''}
-    </div></div>`;
-  const wt = document.getElementById('watch-table');
-  if (wt) makeSortable(wt);
+      <td class="num" data-sort="${x.entry}">${money(x.entry)}</td>
+      <td class="num ${cls(x.ret)}" data-sort="${x.ret}"><strong>${sgn(x.ret)}</strong></td>
+      <td class="num neg" data-sort="${x.stop}">${money(x.stop)}</td>
+      <td class="num" data-sort="${x.weight ?? ''}">${pct(x.weight, 0)}</td>
+      ${cap ? `<td class="num">${x.new ? money(amt, 0) : '—'}</td><td class="num"><strong>${x.new ? qty : '—'}</strong></td>` : ''}</tr>`;
+    }).join('') + '</tbody>';
+  makeSortable(el);
 }
 
-function renderScore() {
-  const s = D.stats;
-  document.getElementById('score').innerHTML = `<div class="card"><h2>Track record of this book</h2>
-    <p class="hint">Every signal since ${dfmt(s.started)}, win or lose, at signal-day closing prices.
-    Paper results: no costs, no tax, and too few trades to prove anything for the first year or two.</p>
-    <div class="stats">
-      <div class="stat"><div class="k">Closed</div><div class="v">${s.closed}</div></div>
-      <div class="stat"><div class="k">Winners</div><div class="v">${s.win_rate == null ? '—' : pct(s.win_rate, 0)}</div></div>
-      <div class="stat"><div class="k">Average win</div><div class="v pos">${sgn(s.avg_win)}</div></div>
-      <div class="stat"><div class="k">Average loss</div><div class="v neg">${sgn(s.avg_loss)}</div></div>
-      <div class="stat"><div class="k">Average hold</div><div class="v">${s.avg_days == null ? '—' : s.avg_days + 'd'}</div></div>
-      <div class="stat"><div class="k">Open, average</div><div class="v ${cls(s.open_avg_ret)}">${sgn(s.open_avg_ret)}</div></div>
-    </div></div>`;
-}
-
-function paint() {
-  const mine = owned(), co = cutoff();
-  const ev = D.events.filter(e => !co || e.date >= co);
-  const n = k => ev.filter(e => e.type === k).length;
-  document.getElementById('summary-line').innerHTML = co
-    ? `Since <strong>${dfmt(co)}</strong>: <strong>${n('BUY')}</strong> bought, <strong>${n('SELL')}</strong> sold,
-       ${n('POOL_IN')} joined the pool, ${n('POOL_OUT')} left it.
-       <a href="history.html?m=${market}">Week by week →</a>`
-    : `This is your first visit on this device, so everything is shown.`;
-  renderSell(co, mine); renderBuy(co, mine); renderHold(mine); renderWatch(); renderScore();
-  document.querySelectorAll('[data-own]').forEach(b => b.onclick = () => { toggleOwned(b.dataset.own); paint(); });
+function smallTable(id, rows, last) {
+  const el = document.getElementById(id);
+  if (!rows.length) { el.innerHTML = '<tbody><tr><td class="muted">None.</td></tr></tbody>'; return; }
+  el.innerHTML = `<thead><tr><th>Company</th><th data-nosort>Score</th><th class="num">Total</th>
+    <th class="num">P/E</th><th class="num">Price</th><th>${last[0]}</th></tr></thead><tbody>` +
+    rows.map(x => `<tr><td data-sort="${x.ticker}"><strong>${short(x.ticker)}</strong> ${valTag(x.value_label)}
+        <div class="sm muted">${esc(x.sector)} ${zoneTag(x.zone)}</div></td>
+      <td data-nosort>${parts(x)}</td>
+      <td class="num" data-sort="${x.final ?? ''}">${num(x.final, 0)}</td>
+      <td class="num" data-sort="${x.pe ?? ''}">${peCell(x)}</td>
+      <td class="num" data-sort="${x.price ?? ''}">${money(x.price)}</td>
+      <td class="sm wrapcell">${esc(last[1](x))}</td></tr>`).join('') + '</tbody>';
+  makeSortable(el);
 }
 
 async function render() {
   D = await loadMarket(market);
   stamp(D);
+  const g = D.regime;
+  document.getElementById('regime').innerHTML = `<div class="qbar"><b>Market</b>
+    <span class="${g.ok ? 'ok' : 'bad'}">● ${esc(g.label)}</span><span class="muted">${esc(g.detail)}</span></div>`;
   document.getElementById('cur').textContent = CUR();
   const capEl = document.getElementById('capital');
   capEl.value = store.get('capital-' + market, '') || '';
-  capEl.oninput = () => { store.set('capital-' + market, capEl.value); paint(); };
-
-  const r = D.regime;
-  document.getElementById('regime').innerHTML = `<div class="qbar">
-    <b>Market</b><span class="${r.ok ? 'ok' : 'bad'}">${r.ok ? '● ' : '● '}${esc(r.label)}</span>
-    <span class="muted">${esc(r.detail)}</span></div>`;
-
-  // remember the previous visit before overwriting it
-  const prev = store.get('last-visit-' + market, null);
-  if (prev && prev !== D.data_through) store.set('prev-visit-' + market, prev);
-  store.set('last-visit-' + market, D.data_through);
-  const pv = store.get('prev-visit-' + market, null);
-
-  const opts = [[7, '7 days'], [35, '35 days'], [90, '90 days']];
-  if (pv) opts.push(['visit', `since my last visit (${dfmt(pv)})`]);
-  document.getElementById('window-chips').innerHTML = opts.map(([k, l]) =>
-    `<button class="chip" aria-pressed="${String(k) === String(windowDays)}" data-w="${k}">${l}</button>`).join('');
-  document.querySelectorAll('#window-chips .chip').forEach(b => b.onclick = () => {
-    windowDays = b.dataset.w === 'visit' ? 'visit' : +b.dataset.w;
-    document.querySelectorAll('#window-chips .chip').forEach(x =>
-      x.setAttribute('aria-pressed', x.dataset.w === b.dataset.w));
-    paint();
-  });
-  paint();
+  capEl.oninput = () => { store.set('capital-' + market, capEl.value); renderBasket(); };
+  renderHeadline(); renderActions(); renderBasket();
+  smallTable('runners', D.runners_up || [], ['Why it ranks', x => x.why || '']);
+  smallTable('blocked', D.blocked || [], ['Why not bought', x => x.block || '']);
 }
-
 marketChips(() => render().catch(showErr));
 function showErr(e) {
   document.getElementById('stamp').textContent = 'No data loaded';
-  ['regime', 'sell', 'hold', 'watch', 'score', 'summary-line'].forEach(i => document.getElementById(i).innerHTML = '');
-  document.getElementById('buy').innerHTML = failureHtml(e, market);
+  ['headline', 'actions', 'regime'].forEach(i => document.getElementById(i).innerHTML = '');
+  ['runners-card', 'blocked-card'].forEach(i => document.getElementById(i).style.display = 'none');
+  document.getElementById('basket').innerHTML = `<tbody><tr><td>${failureHtml(e, market)}</td></tr></tbody>`;
 }
 render().catch(showErr);
 </script>
