@@ -43,7 +43,7 @@ from engine.forward import describe as fwd_describe
 from engine.forward import fetch_forward, forward_score
 from fetch.prices import DATA, load_ohlcv, tidy_dates, update_cache
 
-CODE_VERSION = "2026-12-04h"   # shown on the page, so you can tell which code made a snapshot
+CODE_VERSION = "2026-12-04i"   # shown on the page, so you can tell which code made a snapshot
 from report.snapshot import emit
 import universe as U
 
@@ -61,14 +61,24 @@ CONFIG = {
 
 # ---------------------------------------------------------------- data
 
-def needs_refresh(market: str, stale_days: int) -> tuple[bool, str]:
+def needs_refresh(market: str, stale_days: int, tickers: list[str] | None = None) -> tuple[bool, str]:
     path = DATA / f"{market}_close.parquet"
     if not path.exists():
         return True, "no cache yet"
     try:
-        last = tidy_dates(pd.read_parquet(path), market).index[-1]
+        cached = tidy_dates(pd.read_parquet(path), market)
+        last = cached.index[-1]
     except Exception as e:
         return True, f"cache unreadable ({e})"
+    # Companies added to the universe files have no history yet: fetch them now,
+    # not only when the rest of the file is due.
+    missing = [t for t in (tickers or []) if t not in cached.columns]
+    if missing:
+        return True, (f"{len(missing)} tickers in the universe have no saved prices yet "
+                      f"(e.g. {', '.join(missing[:5])})")
+    # A date on a weekend or in the future cannot be a normal close: a damaged row.
+    if last.weekday() >= 5 or last.normalize() > pd.Timestamp(datetime.now().date()):
+        return True, f"cache ends on {last.date()}, which is not a trading day; re-downloading"
     age = (datetime.now() - last.to_pydatetime()).days
     if age > stale_days:
         return True, f"cache ends {last.date()} ({age} days old)"
@@ -77,7 +87,7 @@ def needs_refresh(market: str, stale_days: int) -> tuple[bool, str]:
 
 def load_prices(market, tickers, args):
     bench = BENCHMARK[market]
-    refresh, why = needs_refresh(market, CONFIG["stale_after_days"])
+    refresh, why = needs_refresh(market, CONFIG["stale_after_days"], tickers + [bench])
     if args.fresh:
         refresh, why = True, "--fresh requested"
     if args.offline:

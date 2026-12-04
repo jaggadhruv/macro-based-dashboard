@@ -173,6 +173,16 @@ def update_cache(
         path = DATA / f"{market}_{f.lower()}.parquet"
         if path.exists() and incremental:      # a fresh download replaces the file outright
             old = tidy_dates(pd.read_parquet(path), market)   # also repairs an older cache
+            if fetch_start != start:
+                # Inside the re-downloaded window the fresh data is the truth:
+                # drop saved dates it does not have (e.g. a 'Saturday' row left
+                # by an earlier date bug), instead of keeping them forever.
+                win = old.index >= pd.Timestamp(fetch_start)
+                ghost = win & ~old.index.isin(new.index)
+                if ghost.any():
+                    print(f"  removed {int(ghost.sum())} saved date(s) the source does not have: "
+                          + ", ".join(d.strftime('%Y-%m-%d') for d in old.index[ghost][:5]))
+                    old = old.loc[~ghost]
             # New data wins on overlapping dates, so restatements are picked up.
             m = new.combine_first(old)
             m = m.reindex(columns=sorted(set(old.columns) | set(new.columns)))
