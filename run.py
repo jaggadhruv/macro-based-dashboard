@@ -141,12 +141,21 @@ def process_market(market: str, args) -> bool:
         return False
     if args.as_of:                                # testing aid: replay an earlier date
         ohlcv = {k: v.loc[:args.as_of] for k, v in ohlcv.items()}
+    ohlcv, odd_days = B.clean_calendar(ohlcv, tickers)
     close = ohlcv["Close"]
+    if close.empty:
+        print("  No usable price dates.")
+        return False
     as_of_ts = close.index[-1]
     as_of = as_of_ts.strftime("%Y-%m-%d")
     bname = BENCHMARK[market]
     bench = close[bname].dropna() if bname in close.columns else None
     warnings = []
+    recent_odd = [d for d in odd_days if d >= close.index[-1] - pd.Timedelta(days=400)]
+    if recent_odd:
+        warnings.append(f"Ignored {len(recent_odd)} date(s) in the last year that most stocks "
+                        "did not trade (special sessions or half-filled data): "
+                        + ", ".join(d.strftime("%Y-%m-%d") for d in recent_odd[-5:]))
 
     # ---- tickers that stopped trading (renamed, merged, delisted)
     recent = close.iloc[-20:]

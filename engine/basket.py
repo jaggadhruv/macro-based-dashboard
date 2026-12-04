@@ -74,10 +74,34 @@ CFG = dict(
 
 # ---------------------------------------------------------------- technicals
 
+def clean_calendar(ohlcv: dict, tickers: list, min_cov: float = 0.5):
+    """Drop dates that most of the universe did not trade: index-only rows
+    (special sessions, a holiday the index feed reports), or a last row the
+    data source has only half filled. Coverage is measured against how many
+    tickers traded in the surrounding month, so newer listings do not count
+    as gaps. Returns (cleaned ohlcv, list of dropped dates)."""
+    close = ohlcv["Close"]
+    cols = [t for t in tickers if t in close.columns]
+    if not cols:
+        return ohlcv, []
+    n = close[cols].notna().sum(axis=1)
+    typical = n.rolling(21, min_periods=1, center=True).max()
+    keep = n >= min_cov * typical
+    dropped = list(close.index[~keep])
+    if not dropped:
+        return ohlcv, []
+    return {k: v.loc[keep.reindex(v.index, fill_value=False)] for k, v in ohlcv.items()}, dropped
+
+
+GAP_FILL = 5      # a stock missing up to 5 sessions carries its last price through
+
+
 def tech_frames(close: pd.DataFrame, high: pd.DataFrame | None = None,
                 low: pd.DataFrame | None = None) -> dict:
-    """Every rolling series the rules need, computed once for all tickers."""
-    c = close
+    """Every rolling series the rules need, computed once for all tickers.
+    Short gaps are bridged first: the rolling windows need every day filled,
+    so one missing day would otherwise blank a stock for a whole year."""
+    c = close.ffill(limit=GAP_FILL)
     f = {"close": c}
     f["ma20"] = c.rolling(20, min_periods=20).mean()
     f["ma50"] = c.rolling(50, min_periods=50).mean()
@@ -91,7 +115,8 @@ def tech_frames(close: pd.DataFrame, high: pd.DataFrame | None = None,
     f["r6"] = c / c.shift(126) - 1
     f["r12_1"] = c.shift(21) / c.shift(252) - 1     # 12 months, skipping the last one
     if high is not None and low is not None:
-        h, lo = high.reindex_like(c), low.reindex_like(c)
+        h = high.reindex_like(c).ffill(limit=GAP_FILL)
+        lo = low.reindex_like(c).ffill(limit=GAP_FILL)
         prev = c.shift(1)
         tr = np.maximum(h - lo, np.maximum((h - prev).abs(), (lo - prev).abs()))
         f["atr"] = tr.rolling(14, min_periods=14).mean()
