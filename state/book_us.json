@@ -24,7 +24,7 @@
    "units": 0.0009491267978426251,
    "stop": 79.02,
    "sector": "Financial Services",
-   "rank_at_entry": 6,
+   "rank_at_entry": 5,
    "score_at_entry": 81.2,
    "peak": 105.36000061035156,
    "last": 105.36000061035156
@@ -256,7 +256,7 @@
     },
     {
      "ticker": "ACGL",
-     "rank": 6,
+     "rank": 5,
      "final": 81.2,
      "quality": 73.6,
      "value": 99.7,
