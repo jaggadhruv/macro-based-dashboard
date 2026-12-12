@@ -2,11 +2,122 @@
  "version": 2,
  "market": "india",
  "started": "2026-12-04",
- "last_run": "2026-12-04",
- "last_review": null,
- "cash": 1.0,
+ "last_run": "2026-12-11",
+ "last_review": "2026-12-11",
+ "cash": 1.3877787807814457e-16,
  "bench_start": 25648.5,
- "open": {},
+ "open": {
+  "HEROMOTOCO.NS": {
+   "date": "2026-12-11",
+   "entry": 5502.5,
+   "units": 1.8173557473875514e-05,
+   "stop": 4126.88,
+   "sector": "Consumer Cyclical",
+   "rank_at_entry": 6,
+   "score_at_entry": 83.5,
+   "peak": 5502.5,
+   "last": 5502.5
+  },
+  "KALYANKJIL.NS": {
+   "date": "2026-12-11",
+   "entry": 689.4000244140625,
+   "units": 0.00014505366472099038,
+   "stop": 517.05,
+   "sector": "Consumer Cyclical",
+   "rank_at_entry": 39,
+   "score_at_entry": 73.4,
+   "peak": 689.4000244140625,
+   "last": 689.4000244140625
+  },
+  "LODHA.NS": {
+   "date": "2026-12-11",
+   "entry": 1205.699951171875,
+   "units": 8.293937467842262e-05,
+   "stop": 904.27,
+   "sector": "Real Estate",
+   "rank_at_entry": 54,
+   "score_at_entry": 71.9,
+   "peak": 1205.699951171875,
+   "last": 1205.699951171875
+  },
+  "EMCURE.NS": {
+   "date": "2026-12-11",
+   "entry": 2173.60009765625,
+   "units": 4.6006622886991965e-05,
+   "stop": 1630.2,
+   "sector": "Healthcare",
+   "rank_at_entry": 57,
+   "score_at_entry": 71.4,
+   "peak": 2173.60009765625,
+   "last": 2173.60009765625
+  },
+  "AJANTPHARM.NS": {
+   "date": "2026-12-11",
+   "entry": 3306.10009765625,
+   "units": 3.024711806847339e-05,
+   "stop": 2479.58,
+   "sector": "Healthcare",
+   "rank_at_entry": 58,
+   "score_at_entry": 71.4,
+   "peak": 3306.10009765625,
+   "last": 3306.10009765625
+  },
+  "LALPATHLAB.NS": {
+   "date": "2026-12-11",
+   "entry": 1999.5,
+   "units": 5.001250312578145e-05,
+   "stop": 1499.62,
+   "sector": "Healthcare",
+   "rank_at_entry": 88,
+   "score_at_entry": 66.8,
+   "peak": 1999.5,
+   "last": 1999.5
+  },
+  "EICHERMOT.NS": {
+   "date": "2026-12-11",
+   "entry": 8301.0,
+   "units": 1.2046741356463077e-05,
+   "stop": 6225.75,
+   "sector": "Consumer Cyclical",
+   "rank_at_entry": 89,
+   "score_at_entry": 66.5,
+   "peak": 8301.0,
+   "last": 8301.0
+  },
+  "GABRIEL.NS": {
+   "date": "2026-12-11",
+   "entry": 1460.9000244140625,
+   "units": 6.845095374689174e-05,
+   "stop": 1095.68,
+   "sector": "Consumer Cyclical",
+   "rank_at_entry": 124,
+   "score_at_entry": 63.1,
+   "peak": 1460.9000244140625,
+   "last": 1460.9000244140625
+  },
+  "OBEROIRLTY.NS": {
+   "date": "2026-12-11",
+   "entry": 1888.0,
+   "units": 5.296610169491526e-05,
+   "stop": 1416.0,
+   "sector": "Real Estate",
+   "rank_at_entry": 132,
+   "score_at_entry": 62.4,
+   "peak": 1888.0,
+   "last": 1888.0
+  },
+  "GLAXO.NS": {
+   "date": "2026-12-11",
+   "entry": 2884.800048828125,
+   "units": 3.466444755525514e-05,
+   "stop": 2163.6,
+   "sector": "Healthcare",
+   "rank_at_entry": 162,
+   "score_at_entry": 59.4,
+   "peak": 2884.800048828125,
+   "last": 2884.800048828125
+  }
+ },
  "closed": [],
  "events": [
   {
@@ -14,9 +125,102 @@
    "type": "START",
    "ticker": "",
    "note": "Book started with 1.0 in cash"
+  },
+  {
+   "date": "2026-12-11",
+   "type": "BUY",
+   "ticker": "HEROMOTOCO.NS",
+   "price": 5502.5,
+   "note": "Sales +12% a year, profit +27%, return on capital 27%; P/E 19 for 19% growth (PEG 1.0): good value; -8% vs the index over 12 months",
+   "sector": "Consumer Cyclical"
+  },
+  {
+   "date": "2026-12-11",
+   "type": "BUY",
+   "ticker": "KALYANKJIL.NS",
+   "price": 689.4000244140625,
+   "note": "Sales +36% a year, profit +46%, return on capital 22%; P/E 53 for 34% growth (PEG 1.5): fair; +39% vs the index over 12 months",
+   "sector": "Consumer Cyclical"
+  },
+  {
+   "date": "2026-12-11",
+   "type": "BUY",
+   "ticker": "LODHA.NS",
+   "price": 1205.699951171875,
+   "note": "Sales +20% a year, profit +92%, return on capital 16%; P/E 35 for 40% growth (PEG 0.9): good value; +10% vs the index over 12 months",
+   "sector": "Real Estate"
+  },
+  {
+   "date": "2026-12-11",
+   "type": "BUY",
+   "ticker": "EMCURE.NS",
+   "price": 2173.60009765625,
+   "note": "Sales +15% a year, profit +20%, return on capital 22%; P/E 45 for 22% growth (PEG 2.1): fair; +64% vs the index over 12 months",
+   "sector": "Healthcare"
+  },
+  {
+   "date": "2026-12-11",
+   "type": "BUY",
+   "ticker": "AJANTPHARM.NS",
+   "price": 3306.10009765625,
+   "note": "Sales +13% a year, profit +22%, return on capital 28%; P/E 39 for 18% growth (PEG 2.2): fair; +32% vs the index over 12 months",
+   "sector": "Healthcare"
+  },
+  {
+   "date": "2026-12-11",
+   "type": "BUY",
+   "ticker": "LALPATHLAB.NS",
+   "price": 1999.5,
+   "note": "Sales +11% a year, profit +28%, return on capital 25%; P/E 66 for 23% growth (PEG 2.9): expensive; +40% vs the index over 12 months",
+   "sector": "Healthcare"
+  },
+  {
+   "date": "2026-12-11",
+   "type": "BUY",
+   "ticker": "EICHERMOT.NS",
+   "price": 8301.0,
+   "note": "Sales +17% a year, profit +24%, return on capital 26%; P/E 41 for 21% growth (PEG 2.0): fair; +11% vs the index over 12 months",
+   "sector": "Consumer Cyclical"
+  },
+  {
+   "date": "2026-12-11",
+   "type": "BUY",
+   "ticker": "GABRIEL.NS",
+   "price": 1460.9000244140625,
+   "note": "Sales +16% a year, profit +24%, return on capital 23%; P/E 83 for 32% growth (PEG 2.6): expensive; +44% vs the index over 12 months",
+   "sector": "Consumer Cyclical"
+  },
+  {
+   "date": "2026-12-11",
+   "type": "BUY",
+   "ticker": "OBEROIRLTY.NS",
+   "price": 1888.0,
+   "note": "Sales +13% a year, profit +10%, return on capital 16%; P/E 27 for 16% growth (PEG 1.7): fair; +10% vs the index over 12 months",
+   "sector": "Real Estate"
+  },
+  {
+   "date": "2026-12-11",
+   "type": "BUY",
+   "ticker": "GLAXO.NS",
+   "price": 2884.800048828125,
+   "note": "Sales +6% a year, profit +19%, return on capital 49%; P/E 47 for 17% growth (PEG 2.8): expensive; +14% vs the index over 12 months",
+   "sector": "Healthcare"
+  },
+  {
+   "date": "2026-12-11",
+   "type": "REVIEW",
+   "ticker": "",
+   "note": "10 bought, 0 sold, 0 slot(s) in cash"
   }
  ],
  "weeks": [
+  {
+   "date": "2026-12-11",
+   "nav": 1.0,
+   "bench": 1.01066,
+   "n_open": 10,
+   "cash": 0.0
+  },
   {
    "date": "2026-12-04",
    "nav": 1.0,
@@ -25,19 +229,158 @@
    "cash": 1.0
   }
  ],
- "reviews": [],
+ "reviews": [
+  {
+   "date": "2026-12-11",
+   "month": "2026-12",
+   "market_ok": true,
+   "kept": [],
+   "bought": [
+    "HEROMOTOCO.NS",
+    "KALYANKJIL.NS",
+    "LODHA.NS",
+    "EMCURE.NS",
+    "AJANTPHARM.NS",
+    "LALPATHLAB.NS",
+    "EICHERMOT.NS",
+    "GABRIEL.NS",
+    "OBEROIRLTY.NS",
+    "GLAXO.NS"
+   ],
+   "sold": [],
+   "empty": 0,
+   "note": "",
+   "basket": [
+    {
+     "ticker": "HEROMOTOCO.NS",
+     "rank": 6,
+     "final": 83.5,
+     "quality": 89.5,
+     "value": 89.8,
+     "tech": 59.2,
+     "sector": "Consumer Cyclical",
+     "action": "new"
+    },
+    {
+     "ticker": "KALYANKJIL.NS",
+     "rank": 39,
+     "final": 73.4,
+     "quality": 84.5,
+     "value": 45.2,
+     "tech": 88.1,
+     "sector": "Consumer Cyclical",
+     "action": "new"
+    },
+    {
+     "ticker": "LODHA.NS",
+     "rank": 54,
+     "final": 71.9,
+     "quality": 68.9,
+     "value": 73.3,
+     "tech": 77.3,
+     "sector": "Real Estate",
+     "action": "new"
+    },
+    {
+     "ticker": "EMCURE.NS",
+     "rank": 57,
+     "final": 71.4,
+     "quality": 78.5,
+     "value": 45.2,
+     "tech": 93.1,
+     "sector": "Healthcare",
+     "action": "new"
+    },
+    {
+     "ticker": "AJANTPHARM.NS",
+     "rank": 58,
+     "final": 71.4,
+     "quality": 82.1,
+     "value": 47.3,
+     "tech": 81.0,
+     "sector": "Healthcare",
+     "action": "new"
+    },
+    {
+     "ticker": "LALPATHLAB.NS",
+     "rank": 88,
+     "final": 66.8,
+     "quality": 87.4,
+     "value": 17.5,
+     "tech": 89.0,
+     "sector": "Healthcare",
+     "action": "new"
+    },
+    {
+     "ticker": "EICHERMOT.NS",
+     "rank": 89,
+     "final": 66.5,
+     "quality": 83.3,
+     "value": 42.5,
+     "tech": 60.4,
+     "sector": "Consumer Cyclical",
+     "action": "new"
+    },
+    {
+     "ticker": "GABRIEL.NS",
+     "rank": 124,
+     "final": 63.1,
+     "quality": 83.8,
+     "value": 9.0,
+     "tech": 92.7,
+     "sector": "Consumer Cyclical",
+     "action": "new"
+    },
+    {
+     "ticker": "OBEROIRLTY.NS",
+     "rank": 132,
+     "final": 62.4,
+     "quality": 64.3,
+     "value": 52.7,
+     "tech": 72.4,
+     "sector": "Real Estate",
+     "action": "new"
+    },
+    {
+     "ticker": "GLAXO.NS",
+     "rank": 162,
+     "final": 59.4,
+     "quality": 74.2,
+     "value": 28.1,
+     "tech": 69.5,
+     "sector": "Healthcare",
+     "action": "new"
+    }
+   ]
+  }
+ ],
  "_before": {
   "version": 2,
   "market": "india",
-  "started": null,
-  "last_run": null,
+  "started": "2026-12-04",
+  "last_run": "2026-12-04",
   "last_review": null,
   "cash": 1.0,
-  "bench_start": null,
+  "bench_start": 25648.5,
   "open": {},
   "closed": [],
-  "events": [],
-  "weeks": [],
+  "events": [
+   {
+    "date": "2026-12-04",
+    "type": "START",
+    "ticker": "",
+    "note": "Book started with 1.0 in cash"
+   }
+  ],
+  "weeks": [
+   {
+    "date": "2026-12-04",
+    "nav": 1.0,
+    "bench": 1.0,
+    "n_open": 0,
+    "cash": 1.0
+   }
+  ],
   "reviews": []
  }
 }
