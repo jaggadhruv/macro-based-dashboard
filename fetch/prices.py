@@ -19,47 +19,7 @@ import pandas as pd
 DATA = Path(__file__).resolve().parent.parent / "data" / "prices"
 DATA.mkdir(parents=True, exist_ok=True)
 
-FIELDS = ("Close", "Open", "High", "Low", "Volume")
-EXCHANGE_TZ = {"india": "Asia/Kolkata", "us": "America/New_York"}
-
-
-def tidy_dates(df: pd.DataFrame, market: str | None = None) -> pd.DataFrame:
-    """One row per trading day, plain dates, sorted.
-
-    Yahoo does not always stamp a day the same way. Depending on the yfinance
-    version and the batch, an NSE session can arrive as 2026-12-04 00:00, as
-    2026-12-04 00:00+05:30, or converted to UTC as 2026-12-03 18:30. Mixed in
-    one file, a single trading day becomes two or three half-empty rows, and
-    the 200-day and 52-week windows then see gaps everywhere. Here every stamp
-    is moved to the exchange's own calendar date and the pieces of each day
-    are merged (latest non-empty value per ticker wins)."""
-    if df is None or df.empty:
-        return df
-    tz = EXCHANGE_TZ.get(market, "UTC")
-
-    def one(ts):
-        try:
-            ts = pd.Timestamp(ts)
-        except Exception:
-            return pd.NaT
-        if ts is pd.NaT:
-            return pd.NaT
-        if ts.tzinfo is not None:
-            ts = ts.tz_convert(tz).tz_localize(None)
-        elif market == "india" and ts.hour == 18 and ts.minute == 30:
-            # Exactly 18:30 is IST midnight written in UTC: it belongs to the
-            # next day. Any other time (e.g. 15:29, the last trade on the
-            # latest bar) is a time ON that day and stays where it is.
-            ts = ts + pd.Timedelta(days=1)
-        return ts.normalize()
-
-    idx = pd.DatetimeIndex([one(t) for t in df.index])
-    out = df.copy()
-    out.index = idx
-    out = out[out.index.notna()]
-    if out.index.has_duplicates:
-        out = out.groupby(level=0).last()
-    return out.sort_index()
+FIELDS = ("Close", "High", "Low", "Volume")
 
 
 def fetch_ohlcv(
@@ -68,7 +28,6 @@ def fetch_ohlcv(
     end: str | None = None,
     batch: int = 40,
     pause: float = 1.0,
-    market: str | None = None,
 ) -> dict[str, pd.DataFrame]:
     """
     Returns {field: DataFrame(index=date, columns=ticker)}.
@@ -91,18 +50,18 @@ def fetch_ohlcv(
         for f in FIELDS:
             if isinstance(df.columns, pd.MultiIndex):
                 if f in df.columns.get_level_values(0):
-                    collected[f].append(tidy_dates(df[f], market))
+                    collected[f].append(df[f])
             elif f in df.columns:
                 sub = df[[f]].copy()
                 sub.columns = chunk[:1]
-                collected[f].append(tidy_dates(sub, market))
+                collected[f].append(sub)
         time.sleep(pause)
 
     out = {}
     for f, frames in collected.items():
         if frames:
-            m = pd.concat(frames, axis=1)
-            out[f] = tidy_dates(m.loc[:, ~m.columns.duplicated()], market)
+            m = pd.concat(frames, axis=1).sort_index()
+            out[f] = m.loc[:, ~m.columns.duplicated()]
     if "Close" not in out:
         raise RuntimeError("No close data returned. Check tickers and connectivity.")
     return out
@@ -136,7 +95,7 @@ def update_cache(
 
     if incremental and path_close.exists():
         try:
-            cached = tidy_dates(pd.read_parquet(path_close), market)
+            cached = pd.read_parquet(path_close)
             known = set(cached.columns)
             last = cached.index[-1]
             fetch_start = (last - pd.Timedelta(days=overlap_days)).strftime("%Y-%m-%d")
@@ -151,13 +110,13 @@ def update_cache(
 
     if known_tickers and fetch_start != start:
         print(f"  incremental: {len(known_tickers)} tickers from {fetch_start}")
-        part = fetch_ohlcv(known_tickers, start=fetch_start, market=market)
+        part = fetch_ohlcv(known_tickers, start=fetch_start)
         for f, df in part.items():
             collected.setdefault(f, []).append(df)
 
     if new_tickers:
         print(f"  full history: {len(new_tickers)} new tickers from {start}")
-        part = fetch_ohlcv(new_tickers, start=start, market=market)
+        part = fetch_ohlcv(new_tickers, start=start)
         for f, df in part.items():
             collected.setdefault(f, []).append(df)
 
@@ -167,22 +126,12 @@ def update_cache(
 
     merged = {}
     for f, frames in collected.items():
-        new = pd.concat(frames, axis=1)
-        new = tidy_dates(new.loc[:, ~new.columns.duplicated()], market)
+        new = pd.concat(frames, axis=1).sort_index()
+        new = new.loc[:, ~new.columns.duplicated()]
 
         path = DATA / f"{market}_{f.lower()}.parquet"
-        if path.exists() and incremental:      # a fresh download replaces the file outright
-            old = tidy_dates(pd.read_parquet(path), market)   # also repairs an older cache
-            if fetch_start != start:
-                # Inside the re-downloaded window the fresh data is the truth:
-                # drop saved dates it does not have (e.g. a 'Saturday' row left
-                # by an earlier date bug), instead of keeping them forever.
-                win = old.index >= pd.Timestamp(fetch_start)
-                ghost = win & ~old.index.isin(new.index)
-                if ghost.any():
-                    print(f"  removed {int(ghost.sum())} saved date(s) the source does not have: "
-                          + ", ".join(d.strftime('%Y-%m-%d') for d in old.index[ghost][:5]))
-                    old = old.loc[~ghost]
+        if path.exists():
+            old = pd.read_parquet(path)
             # New data wins on overlapping dates, so restatements are picked up.
             m = new.combine_first(old)
             m = m.reindex(columns=sorted(set(old.columns) | set(new.columns)))
@@ -196,7 +145,7 @@ def update_cache(
         if f not in merged:
             fp = DATA / f"{market}_{f.lower()}.parquet"
             if fp.exists():
-                merged[f] = tidy_dates(pd.read_parquet(fp), market)
+                merged[f] = pd.read_parquet(fp).sort_index()
 
     c = merged["Close"]
     print(f"  cached {c.shape[1]} tickers x {c.shape[0]} days, "
@@ -209,7 +158,7 @@ def load_ohlcv(market: str) -> dict[str, pd.DataFrame]:
     for f in FIELDS:
         path = DATA / f"{market}_{f.lower()}.parquet"
         if path.exists():
-            out[f] = tidy_dates(pd.read_parquet(path), market)
+            out[f] = pd.read_parquet(path).sort_index()
     if "Close" not in out:
         raise FileNotFoundError(
             f"No close cache for '{market}' in {DATA}. Run with --refresh first."

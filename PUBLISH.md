@@ -82,7 +82,7 @@ Run locally first so you can fix ticker problems before automation runs unattend
 python run.py
 ```
 
-Fix any ticker warnings in `universe/india.csv` or `universe/us.csv`, re-run until clean, then:
+Fix any ticker warnings in `themes.py`, re-run until clean, then:
 
 ```bash
 git add docs state
@@ -105,7 +105,7 @@ Test it by hand — don't wait for Saturday: **Actions** tab → **Update and pu
 **Run workflow** → `both`.
 
 You'll see two jobs. **update** takes 30 to 60 minutes the first time: ten years of prices,
-then three to four years of statements for every company (about 470), then the backtest. Later weeks take a few
+then three to four years of statements for every company (about 470). Later weeks take a few
 minutes, because statements are only re-read every six weeks or so. **deploy** then takes
 about a minute, and its box shows your site's URL when it finishes.
 

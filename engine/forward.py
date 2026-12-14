@@ -59,7 +59,7 @@ CACHE = Path(__file__).resolve().parent.parent / "data" / "forward"
 CACHE.mkdir(parents=True, exist_ok=True)
 
 REJECT = {
-    "max_cut_90d": -0.07,        # estimate cut of 7% or more in 30-90 days
+    "max_cut_90d": -0.05,        # estimate cut beyond 5% in 90 days
     "net_down_revisions": 3,     # cutters outnumber raisers by this many
     "min_fwd_growth": -0.15,
 }
@@ -82,8 +82,6 @@ def _lower_frame(df) -> pd.DataFrame | None:
 
 
 def _cell(df, row, *cols):
-    """A zero EPS estimate is a missing value on Yahoo, not a real forecast.
-    Reading it literally produced "estimates cut 100%" on large Indian banks."""
     if df is None or row not in df.index:
         return None
     for c in cols:
@@ -94,7 +92,7 @@ def _cell(df, row, *cols):
                 v = float(v)
             except (TypeError, ValueError):
                 continue
-            if np.isfinite(v) and v != 0:
+            if np.isfinite(v):
                 return v
     return None
 
@@ -254,20 +252,16 @@ def forward_score(f: dict) -> dict:
 
     # ---- hard rejects
     reject = None
-    cuts = [x for x in (f.get("rev_90d_cy"), f.get("rev_90d_ny"),
-                        f.get("rev_30d_cy"), f.get("rev_30d_ny")) if x is not None]
-    # A revision bigger than 60% is almost always a data error (a changed
-    # fiscal year or currency), not a forecast. Ignore it rather than act on it.
-    cuts = [x for x in cuts if x > -0.60]
+    cuts = [x for x in (f.get("rev_90d_cy"), f.get("rev_90d_ny")) if x is not None]
     if cuts and min(cuts) <= REJECT["max_cut_90d"]:
-        reject = f"EPS estimates cut {abs(min(cuts)):.0%} in the last 30-90 days"
+        reject = f"EPS estimates cut {abs(min(cuts)):.0%} in 90 days"
     elif (up is not None and dn is not None and dn - up >= REJECT["net_down_revisions"]
           and (f.get("rev_30d_cy") or 0) < 0):
         reject = f"{int(dn)} analysts cut estimates vs {int(up)} raised in 30 days"
     elif f.get("eps_ny") is not None and f["eps_ny"] < 0:
         reject = "a loss is expected next year"
-    elif g is not None and -0.60 < g <= REJECT["min_fwd_growth"]:
-        reject = f"earnings expected to fall {abs(g):.0%} next year"
+    elif g is not None and g <= REJECT["min_fwd_growth"]:
+        reject = f"earnings expected to fall {g:.0%} next year"
 
     return {
         "fwd_score": score,
