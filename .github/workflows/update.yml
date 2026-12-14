@@ -118,18 +118,23 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, sys, glob, datetime
-          files = glob.glob("docs/data/*.json")
+          # Only the two market files: other JSON in docs/data (e.g. backtest
+          # files left by another version) has a different layout.
+          files = [f for f in ("docs/data/india.json", "docs/data/us.json") if glob.glob(f)]
           if not files:
               print("::error::No site data in docs/data/. Open the 'Refresh snapshots' step above to see why.")
               sys.exit(1)
           ok = False
           for f in files:
               d = json.load(open(f))
-              c = d["counts"]
+              c = d.get("counts")
+              if not c:
+                  print(f"::warning::{f} has no counts section; skipped")
+                  continue
               age = (datetime.date.today() - datetime.date.fromisoformat(d["data_through"])).days
               print(f"{f}: data through {d['data_through']} ({age}d old), "
                     f"pool {c['pool']} of {c['universe']} ({c['judged']} judged), "
-                    f"buy {c['buy']}, hold {c['hold']}, watch {c['watch']}")
+                    f"buy {c.get('buy')}, hold {c.get('hold')}, watch {c.get('watch')}")
               if age > 10:
                   print(f"::warning::{f} data is {age} days old")
               if c["judged"] < c["universe"] * 0.5:
@@ -177,14 +182,30 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}     # latest, including update's commit
       - uses: actions/configure-pages@v5
+      # A name unique to this attempt: "Re-run failed jobs" would otherwise
+      # upload a second "github-pages" copy and the deploy stops with
+      # "Multiple artifacts named github-pages were unexpectedly found".
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
+          name: github-pages-${{ github.run_attempt }}
+      # Pages sometimes answers "Deployment failed, try again later": wait and
+      # try once more before giving up.
       - id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - if: steps.deployment.outcome == 'failure'
+        run: echo "First deploy attempt failed; retrying in 90 seconds" && sleep 90
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
