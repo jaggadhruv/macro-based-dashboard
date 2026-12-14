@@ -5,8 +5,8 @@ data/fundamentals/
 data/forward/
 data/reports/
 
-# Anything with your real amounts stays local.
-private/
+# Anything containing your actual positions or capital stays local.
+ledger/private/
 
 __pycache__/
 *.pyc

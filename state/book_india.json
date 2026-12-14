@@ -1,7 +1,7 @@
 {
  "market": "india",
  "started": "2026-11-13",
- "last_run": "2026-12-14",
+ "last_run": "2026-11-27",
  "open": {
   "MANKIND.NS": {
    "date": "2026-11-13",
@@ -13,8 +13,8 @@
    "setup": "breakout",
    "why": "cleared its previous three-month high in the last two weeks",
    "theme": "Pharma & chemicals",
-   "peak": 2744.4,
-   "last": 2744.4
+   "peak": 2689.4,
+   "last": 2689.4
   },
   "KARURVYSYA.NS": {
    "date": "2026-11-13",
@@ -27,7 +27,7 @@
    "why": "cleared its previous three-month high in the last two weeks",
    "theme": "Banks & financials",
    "peak": 381.55,
-   "last": 325.75
+   "last": 371.1
   },
   "SONACOMS.NS": {
    "date": "2026-11-13",
@@ -39,8 +39,8 @@
    "setup": "breakout",
    "why": "cleared its previous three-month high in the last two weeks",
    "theme": "Auto & ancillaries",
-   "peak": 982.6,
-   "last": 982.6
+   "peak": 919.0,
+   "last": 879.0
   },
   "COFORGE.NS": {
    "date": "2026-11-13",
@@ -52,22 +52,21 @@
    "setup": "breakout",
    "why": "cleared its previous three-month high in the last two weeks",
    "theme": "IT & digital",
-   "peak": 2269.0,
-   "last": 2269.0
+   "peak": 2086.7,
+   "last": 2071.0
   },
   "BOSCHLTD.NS": {
    "date": "2026-11-20",
    "entry": 49360.0,
-   "stop": 49360.0,
+   "stop": 42675.0,
    "stop0": 42675.0,
    "risk_pct": 0.1354,
    "buy_max": 50840.8,
    "setup": "pullback",
    "why": "long-term uptrend, price back near its rising 50-day average",
    "theme": "Auto & ancillaries",
-   "peak": 56900.0,
-   "last": 56900.0,
-   "stop_note": "moved up to entry"
+   "peak": 49360.0,
+   "last": 49170.0
   },
   "LUMAXTECH.NS": {
    "date": "2026-11-20",
@@ -79,8 +78,8 @@
    "setup": "breakout",
    "why": "cleared its previous three-month high in the last two weeks",
    "theme": "Auto & ancillaries",
-   "peak": 2399.6,
-   "last": 2399.6
+   "peak": 2330.3,
+   "last": 2327.8
   },
   "GABRIEL.NS": {
    "date": "2026-11-20",
@@ -93,72 +92,7 @@
    "why": "cleared its previous three-month high in the last two weeks",
    "theme": "Auto & ancillaries",
    "peak": 1559.8,
-   "last": 1460.9
-  },
-  "SUNPHARMA.NS": {
-   "date": "2026-12-14",
-   "entry": 1927.0,
-   "stop": 1719.1,
-   "stop0": 1719.1,
-   "risk_pct": 0.1079,
-   "buy_max": 1984.81,
-   "setup": "pullback",
-   "why": "long-term uptrend, price back near its rising 50-day average",
-   "theme": "Pharma & chemicals",
-   "peak": 1927.0,
-   "last": 1927.0
-  },
-  "ICICIBANK.NS": {
-   "date": "2026-12-14",
-   "entry": 1674.0,
-   "stop": 1422.9,
-   "stop0": 1422.9,
-   "risk_pct": 0.15,
-   "buy_max": 1722.0,
-   "setup": "breakout",
-   "why": "cleared its previous three-month high in the last two weeks",
-   "theme": "Banks & financials",
-   "peak": 1674.0,
-   "last": 1674.0
-  },
-  "CHOLAFIN.NS": {
-   "date": "2026-12-14",
-   "entry": 1782.7,
-   "stop": 1515.29,
-   "stop0": 1515.29,
-   "risk_pct": 0.15,
-   "buy_max": 1836.18,
-   "setup": "pullback",
-   "why": "long-term uptrend, price back near its rising 50-day average",
-   "theme": "Banks & financials",
-   "peak": 1782.7,
-   "last": 1782.7
-  },
-  "HEROMOTOCO.NS": {
-   "date": "2026-12-14",
-   "entry": 5502.5,
-   "stop": 4970.0,
-   "stop0": 4970.0,
-   "risk_pct": 0.0968,
-   "buy_max": 5667.57,
-   "setup": "pullback",
-   "why": "long-term uptrend, price back near its rising 50-day average",
-   "theme": "Auto & ancillaries",
-   "peak": 5502.5,
-   "last": 5502.5
-  },
-  "UNOMINDA.NS": {
-   "date": "2026-12-14",
-   "entry": 1436.0,
-   "stop": 1220.6,
-   "stop0": 1220.6,
-   "risk_pct": 0.15,
-   "buy_max": 1464.72,
-   "setup": "breakout",
-   "why": "cleared its previous three-month high in the last two weeks",
-   "theme": "Auto & ancillaries",
-   "peak": 1436.0,
-   "last": 1436.0
+   "last": 1546.8
   }
  },
  "closed": [
@@ -278,84 +212,9 @@
    "days": 14,
    "note": "stop hit",
    "theme": "Metals & materials"
-  },
-  {
-   "date": "2026-12-14",
-   "type": "BUY",
-   "ticker": "SUNPHARMA.NS",
-   "price": 1927.0,
-   "stop": 1719.1,
-   "note": "long-term uptrend, price back near its rising 50-day average",
-   "setup": "pullback",
-   "theme": "Pharma & chemicals"
-  },
-  {
-   "date": "2026-12-14",
-   "type": "BUY",
-   "ticker": "ICICIBANK.NS",
-   "price": 1674.0,
-   "stop": 1422.9,
-   "note": "cleared its previous three-month high in the last two weeks",
-   "setup": "breakout",
-   "theme": "Banks & financials"
-  },
-  {
-   "date": "2026-12-14",
-   "type": "BUY",
-   "ticker": "CHOLAFIN.NS",
-   "price": 1782.7,
-   "stop": 1515.29,
-   "note": "long-term uptrend, price back near its rising 50-day average",
-   "setup": "pullback",
-   "theme": "Banks & financials"
-  },
-  {
-   "date": "2026-12-14",
-   "type": "BUY",
-   "ticker": "HEROMOTOCO.NS",
-   "price": 5502.5,
-   "stop": 4970.0,
-   "note": "long-term uptrend, price back near its rising 50-day average",
-   "setup": "pullback",
-   "theme": "Auto & ancillaries"
-  },
-  {
-   "date": "2026-12-14",
-   "type": "BUY",
-   "ticker": "UNOMINDA.NS",
-   "price": 1436.0,
-   "stop": 1220.6,
-   "note": "cleared its previous three-month high in the last two weeks",
-   "setup": "breakout",
-   "theme": "Auto & ancillaries"
   }
  ],
  "weeks": [
-  {
-   "date": "2026-12-14",
-   "market_ok": true,
-   "bought": [
-    "SUNPHARMA.NS",
-    "ICICIBANK.NS",
-    "CHOLAFIN.NS",
-    "HEROMOTOCO.NS",
-    "UNOMINDA.NS"
-   ],
-   "sold": [],
-   "pool_in": [],
-   "pool_out": [],
-   "buy_list": [
-    "CHOLAFIN.NS",
-    "GABRIEL.NS",
-    "HEROMOTOCO.NS",
-    "ICICIBANK.NS",
-    "MANKIND.NS",
-    "SUNPHARMA.NS",
-    "UNOMINDA.NS"
-   ],
-   "n_open": 12,
-   "n_pool": 41
-  },
   {
    "date": "2026-11-27",
    "market_ok": true,
