@@ -25,8 +25,14 @@ on:
         type: choice
         options: [both, india, us]
         default: both
+      fresh:
+        description: "Download all prices again (repairs a damaged price history; slower)"
+        type: boolean
+        default: false
   push:
-    # Pushing code republishes the site with the existing data (no refresh).
+    # Uploading new code runs the whole pipeline, so the page always reflects
+    # the code in the repo. (The bot's own snapshot commits do not trigger
+    # this, so there is no loop.)
     branches: [main]
 
 concurrency:
@@ -35,11 +41,8 @@ concurrency:
 
 jobs:
   update:
-    # Only the schedule and the manual button refresh data. A code push just
-    # republishes, which takes about a minute.
-    if: github.event_name != 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     permissions:
       contents: write
     steps:
@@ -51,7 +54,7 @@ jobs:
       - name: Check repository layout
         run: |
           missing=""
-          for f in run.py requirements.txt themes.py docs/index.html engine fetch report; do
+          for f in run.py requirements.txt themes.py docs/index.html docs/themes.html engine fetch report; do
             [ -e "$f" ] || missing="$missing $f"
           done
           if [ -n "$missing" ]; then
@@ -68,6 +71,37 @@ jobs:
           cache: pip
 
       - run: pip install -r requirements.txt
+
+      # Stops with a plain message if a code file is missing, in the wrong
+      # folder, or an older copy (a mix of old and new files fails silently
+      # otherwise and the site keeps showing the last snapshot).
+      - name: Check code files
+        run: |
+          python3 - <<'PY'
+          import sys
+          problems = []
+          need = {"run.py": "CODE_VERSION", "engine/prepare.py": "fill_gaps",
+                  "engine/cycle.py": "cycle_status", "engine/gate.py": "latest_growth",
+                  "fetch/prices.py": "tidy_dates", "docs/app.js": "code_version",
+                  "report/snapshot.py": "actions"}
+          for path, marker in need.items():
+              try:
+                  text = open(path, encoding="utf-8").read()
+              except FileNotFoundError:
+                  problems.append(f"{path} is missing")
+                  continue
+              if marker not in text:
+                  problems.append(f"{path} is an older copy: replace it with the new one")
+          if not problems:
+              try:
+                  import run
+                  print("Code files OK, version", run.CODE_VERSION)
+              except Exception as e:
+                  problems.append(f"run.py cannot load: {type(e).__name__}: {e}")
+          for p in problems:
+              print(f"::error::{p}")
+          sys.exit(1 if problems else 0)
+          PY
 
       # GitHub evicts cache entries unused for 7 days -- exactly the weekly gap
       # -- so many runs will miss and re-download everything. Slower, still
@@ -87,18 +121,24 @@ jobs:
         id: pick
         run: |
           M="${{ github.event.inputs.market || 'both' }}"
+          echo "started=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
           if [ "$M" = "both" ]; then echo "list=india us" >> "$GITHUB_OUTPUT"
           else echo "list=$M" >> "$GITHUB_OUTPUT"; fi
 
       - name: Refresh snapshots
+        id: refresh
         run: |
+          set -o pipefail       # a crash must still count as a failure through "| tee"
           FAILED=""
+          FRESH=""
+          [ "${{ github.event.inputs.fresh }}" = "true" ] && FRESH="--fresh"
           for M in ${{ steps.pick.outputs.list }}; do
             echo "::group::$M"
             OK=0
             # Yahoo intermittently rate-limits datacenter IPs; retry with a pause.
             for ATTEMPT in 1 2 3; do
-              if python3 run.py --market "$M" --max-age 1 --no-serve; then
+              mkdir -p run_logs
+              if python3 run.py --market "$M" --max-age 1 --no-serve $FRESH 2>&1 | tee "run_logs/$M.log"; then
                 OK=1; break
               fi
               echo "::warning::$M attempt $ATTEMPT failed"
@@ -107,37 +147,69 @@ jobs:
             [ "$OK" -eq 0 ] && FAILED="$FAILED $M"
             echo "::endgroup::"
           done
+          echo "failed=$FAILED" >> "$GITHUB_OUTPUT"
           if [ -n "$FAILED" ]; then
-            echo "::warning::Markets that failed:$FAILED"
+            echo "::error::Markets that failed:$FAILED (open this step's log for the reason)"
           fi
-          # Do not fail here: one market failing should not stop the other from
-          # publishing. The next step fails the job if nothing usable exists.
-          exit 0
+          # Carry on so the other market still gets committed and published;
+          # the sanity check below marks the run as failed.
 
       - name: Sanity-check output
+        env:
+          MARKETS: ${{ steps.pick.outputs.list }}
+          STARTED: ${{ steps.pick.outputs.started }}
+          FAILED: ${{ steps.refresh.outputs.failed }}
         run: |
           python3 - <<'PY'
-          import json, sys, glob, datetime
-          files = glob.glob("docs/data/*.json")
-          if not files:
-              print("::error::No snapshot files in docs/data/. Open the 'Refresh snapshots' step above to see why.")
-              sys.exit(1)
-          ok = False
-          for f in files:
+          import json, os, sys, glob, datetime
+          import run
+          bad = []
+          for m in os.environ["MARKETS"].split():
+              try:
+                  d = json.load(open(f"docs/data/{m}.json"))
+              except FileNotFoundError:
+                  bad.append(f"{m}: no site data was written"); continue
+              made = datetime.datetime.fromisoformat(d["generated_iso"].replace("Z", "+00:00"))
+              started = datetime.datetime.fromisoformat(os.environ["STARTED"].replace("Z", "+00:00"))
+              if made < started - datetime.timedelta(minutes=1):
+                  bad.append(f"{m}: the refresh FAILED in this run, so the page still shows the "
+                             "previous snapshot. The reason is printed just above.")
+                  try:
+                      log = open(f"run_logs/{m}.log", encoding="utf-8", errors="replace").read().splitlines()
+                  except FileNotFoundError:
+                      log = ["(no log was written for this market)"]
+                  i = min([k for k, l in enumerate(log) if "failed:" in l or "crashed" in l
+                           or "Traceback" in l] or [max(len(log) - 25, 0)])
+                  print(f"----- why {m} failed (from the Refresh snapshots step) -----")
+                  for l in log[max(i - 3, 0): i + 25]:
+                      print(l)
+                  print("-" * 60)
+                  continue
+              if d.get("code_version") != run.CODE_VERSION:
+                  bad.append(f"{m}: made by code {d.get('code_version')}, expected {run.CODE_VERSION}")
+              sm = d.get("summary") or {}
+              if not sm.get("themes"):
+                  bad.append(f"{m}: the snapshot has no sectors")
+          for m in os.environ["MARKETS"].split():
+              f = f"docs/data/{m}.json"
+              if not os.path.exists(f):
+                  continue
               d = json.load(open(f))
+              sm = d.get("summary") or {}
               age = (datetime.date.today() - datetime.date.fromisoformat(d["data_through"])).days
-              print(f"{f}: data through {d['data_through']} ({age}d old), "
-                    f"{d['summary']['themes']} sectors, {len(d.get('picks', []))} picks")
-              if age > 10:
-                  print(f"::warning::{f} data is {age} days old")
-              if d["summary"]["themes"] > 0:
-                  ok = True
-          if not ok:
-              print("::error::Snapshots exist but contain no sectors")
-              sys.exit(1)
+              print(f"{f}: data through {d['data_through']} ({age}d old), code {d.get('code_version')}, "
+                    f"{sm.get('themes')} sectors, {len(d.get('actions', []))} actions, "
+                    f"{sm.get('quality_passed')} of {sm.get('screened')} pass quality")
+              if age > 6:
+                  print(f"::warning::{f} prices end {d['data_through']} ({age} days ago)")
+          for b in bad:
+              print(f"::error::{b}")
+          sys.exit(1 if bad else 0)
           PY
 
       - name: Commit snapshot
+        # Still commit what did work (e.g. the US) when one market failed.
+        if: ${{ !cancelled() && steps.refresh.outcome == 'success' }}
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -173,14 +245,32 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}     # latest, including update's commit
       - uses: actions/configure-pages@v5
+      # The copy of the site gets a name unique to this attempt. Without it,
+      # "Re-run failed jobs" uploads a second copy named github-pages into the
+      # same run, and the deploy step stops with "Multiple artifacts named
+      # github-pages were unexpectedly found".
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
+          name: github-pages-${{ github.run_attempt }}
+      # Pages sometimes answers "Deployment failed, try again later" (a busy
+      # moment on GitHub's side, or a previous deploy still finishing). Wait
+      # and try once more before giving up.
       - id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - if: steps.deployment.outcome == 'failure'
+        run: echo "First deploy attempt failed; retrying in 90 seconds" && sleep 90
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
