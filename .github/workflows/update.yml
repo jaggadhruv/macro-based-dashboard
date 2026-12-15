@@ -14,9 +14,11 @@ name: Update and publish
 
 on:
   schedule:
-    # WEEKLY: Saturday 02:30 UTC (08:00 IST), after both the NSE and US
-    # Friday closes. Cron is always UTC. If you change this, also change
-    # "refresh_every_days" in run.py CONFIG.
+    # WEEKLY: every Saturday 02:30 UTC (08:00 IST, 03:30 Amsterdam), after both
+    # the NSE and US Friday closes. Each run fetches the latest prices, re-checks
+    # every company's latest results and analyst estimates, and rebuilds the page.
+    # Cron is always UTC. If you change this, also change "refresh_every_days"
+    # in run.py CONFIG.
     - cron: "30 2 * * 6"
   workflow_dispatch:
     inputs:
@@ -83,7 +85,8 @@ jobs:
           need = {"run.py": "CODE_VERSION", "engine/prepare.py": "fill_gaps",
                   "engine/cycle.py": "cycle_status", "engine/gate.py": "latest_growth",
                   "fetch/prices.py": "tidy_dates", "docs/app.js": "code_version",
-                  "report/snapshot.py": "actions"}
+                  "report/snapshot.py": "buy_range", "engine/selection.py": "why_not",
+                  "docs/index.html": "betsBlock"}
           for path, marker in need.items():
               try:
                   text = open(path, encoding="utf-8").read()

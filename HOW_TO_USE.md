@@ -1,13 +1,16 @@
 # How to actually use this
 
-One command, twenty minutes a month, in a fixed reading order. Everything below
+One page, fifteen minutes a week, in a fixed reading order. GitHub refreshes it every
+Saturday morning on that week's closing prices; you can also run it yourself. Everything below
 assumes you have run `python run.py` at least once.
 
 ---
 
-## Part 1 — The monthly session
+## Part 1 — The weekly session
 
-Pick a day and keep it. First trading day of the month works. Then:
+The site updates itself every Saturday at 02:30 UTC (03:30 Amsterdam, 08:00 India), after
+both markets' Friday close. Read it once a week, at the weekend or before Monday's open.
+To run it on your own computer instead:
 
 ```bash
 cd macro_rotation
@@ -22,16 +25,38 @@ the dashboard. Two to eight minutes depending on how much it needs to download.
 **Read in this order. The order is the method — it stops you starting from a ticker you
 already like and reasoning backwards.**
 
-| Step | Where | The question you're answering |
-|---|---|---|
-| 1 | **This week** (top of the page) | What do I do? One line per sector that needs action |
-| 2 | Zone blocks | Where is money rotating, what is building, what do I refuse to buy? |
-| 3 | Inside each sector | Its quality picks: fundamentals, buy-up-to price and stop |
-| 4 | Top 5 picks | The strongest names across sectors (not buy signals on their own) |
-| 5 | Technical setups | Is today a sensible entry price? |
-| 6 | Theme detail | The cycle chart, past cycles, picks and drivers for one sector |
+The page opens on the **US** market (switch with the US / INDIA buttons). It has five
+numbered, colour-coded sections, read top to bottom:
 
-**The statuses in This week:**
+| # | Section | The question you're answering |
+|---|---|---|
+| 1 | **Ranking** (blue) | How do all sectors and industries rank, where is each in its cycle (Early / Mid / Late / Extended), and when did each last trigger a BUY? |
+| 2 | **Rising now** (green) | Which 3 sectors are strongest right now, and has much of their move already happened? |
+| 3 | **Buying range** (amber) | Which sectors have good timing: a BUY triggered recently, about to trigger, or turning up from a low level, with room left to run? Every other sector says why it is not in range |
+| 4 | **Your 3 bets** (purple) | The top 3 sectors from the buying range, with the 5 best stocks in each: buy-up-to price, stop, latest-quarter fundamentals, technicals, analysts |
+| 5 | **Other actions** (grey) | What to exit, hold without adding, or have ready |
+
+"More detail" at the bottom keeps the full quality picks by zone, the top picks across
+sectors and the technical setups. **Sector detail** has the cycle chart, past cycles,
+quality picks and top 20 drivers for each sector.
+
+**Buying-range score (out of 100)** = timing (up to 40: highest just after a BUY, lower each
+week after) + room left (up to 30: how far the oscillator is below 75) + improving (up to
+30: oscillator rising and beating the index, against the other sectors). A sector at 75 or
+above on the oscillator is out: it has already run.
+
+**EARLY TURN stocks.** Early in a sector's turn, few of its stocks are in an established
+uptrend yet. When a bet has fewer than 5 stocks that pass the strict trend test, it is
+topped up with stocks that pass the same fundamental and analyst checks and whose own chart
+has turned up (above a rising 50-day, up over the month, within 35% of the 52-week high, no
+new low in two months). They are labelled EARLY TURN: higher risk, so use a smaller position.
+A bet can still show fewer than 5 stocks: that means no more stocks pass, and the tool will
+not fill the gap with weaker ones.
+
+**Each bet says what to do**: BUY (triggered: buy now); GET READY (buy now for the early
+entry, or wait for the BUY signal); turning up (start small, add on the BUY signal).
+
+**The statuses (the "Now" column):**
 
 | Status | Meaning | What to do |
 |---|---|---|
@@ -42,7 +67,7 @@ already like and reasoning backwards.**
 | **WATCH** | Building, no signal yet | A watchlist only |
 | **AVOID** | Weak and still deteriorating | Do not buy here |
 
-**If This week says nothing to do, you are done. Buy nothing.** Most weeks look like that.
+**If section 4 says no bets, you are done. Buy nothing.** Many weeks look like that.
 A rotation system that finds something to do every week isn't a rotation system.
 
 The 8 weeks and 4 weeks are `fresh_cycle_weeks` and `exit_recent_weeks` in `run.py` CONFIG.
@@ -67,7 +92,7 @@ not. Low *share price* is irrelevant — only falling matters.
 quarters against the four before (or the latest quarter against a year earlier, or the last
 year, whichever the source has), return on capital above the bar, debt under control.
 Every member of every sector is checked, not just the strongest movers, and results are
-re-checked about monthly. The picks show a fundamental score (0–100) and say which basis was
+re-checked on every weekly run. The picks show a fundamental score (0–100) and say which basis was
 used ("TTM", "latest qtr", "annual").
 
 **Estimates not being cut** — analysts haven't cut EPS estimates more than 5% in 90 days,
@@ -245,9 +270,9 @@ zones. Reading them alone discards the reasoning and leaves you with a momentum 
 **Don't take a setup without writing the stop down first.** If you didn't record it, you
 won't honour it.
 
-**Don't run this daily and act daily.** Refresh as often as you like; act monthly. The
-temptation to trade what changed since yesterday is what the monthly cadence exists to
-suppress.
+**Don't run this daily and act daily.** Act once a week, on the weekly page. The
+temptation to trade what changed since yesterday is what the weekly cadence exists to
+suppress. A BUY is not stale after a week: the buying window is 8 weeks.
 
 **Don't tune the parameters because last month disappointed.** Eight knobs, and searching
 them against past returns will always find a combination that looks excellent and won't
@@ -263,9 +288,9 @@ between them.
 
 Before any money:
 
-1. **Month 1** — run it, write down the picks and every stop. Buy nothing.
-2. **Month 2** — check what happened. Were the green sectors actually stronger?
-3. **Month 3** — check again. Did a stop get hit? Would you have taken it?
+1. **Weeks 1–4** — each week, write down the bets, the stocks and every stop. Buy nothing.
+2. **Weeks 5–8** — check what happened. Did the buying-range sectors get stronger?
+3. **Weeks 9–12** — check again. Did a stop get hit? Would you have taken it?
 
 You need to watch the system be wrong once before you trust it. Everyone can hold a
 winner.
@@ -279,16 +304,14 @@ what makes the review honest three months later. Never delete it.
 ## Part 7 — The one-page version
 
 ```
-MONTHLY
-  python run.py
-  1. Green sectors?        → none, stop here
-  2. Amber?                → watchlist only
-  3. Red?                  → refuse all month
-  4. Expand each green sector → its own top 5, with stops
-  5. Cross-sector Top 5 as a cross-check
-  6. Technical setup on that name? → entry, stop, target
-  7. Shares = (Capital × 1%) / (Entry − Stop)
-  8. Write down the stop. Then buy.
+WEEKLY (Saturday's page)
+  1. Ranking               → where is each sector in its cycle, when did it last BUY?
+  2. Rising now            → strong, but is it already late?
+  3. Buying range          → none, stop here
+  4. Your 3 bets           → the stocks, buy-up-to price, stop
+  5. Other actions         → EXIT: sell. HOLD: keep, add nothing
+  6. Shares = (Capital × 1%) / (Entry − Stop)
+  7. Write down the stop. Then buy.
 
 HOLDING
   Stop hit             → sell today

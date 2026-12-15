@@ -30,6 +30,7 @@ from engine.ranking import (
     oscillator_slope,
 )
 from engine.cycle import cycle_status
+from engine import selection as SEL
 
 ACTION_ORDER = ["BUY", "EXIT", "GET READY", "HOLD", "WATCH", "AVOID"]
 
@@ -206,6 +207,14 @@ def emit_snapshot(
                               entry_zone=config.get("entry_zone", 25.0),
                               exit_zone=config.get("exit_zone", 75.0),
                               confirm_days=int(config.get("confirm_days", 3)))
+            sig = payload[name]["result"]["signals"]
+            buys = sig[sig["signal"] == "ENTRY"]["date"] if len(sig) else []
+            last_buy = pd.Timestamp(buys.iloc[-1]) if len(buys) else None
+            weeks_buy = (round((pd.Timestamp(data_through) - last_buy).days / 7.0, 1)
+                         if last_buy is not None else None)
+            themes_out[name]["last_buy"] = last_buy
+            themes_out[name]["weeks_since_buy"] = weeks_buy
+            themes_out[name]["stage"] = SEL.stage(r.get("oscillator"))
             themes_out[name]["status"] = st["status"]
             themes_out[name]["status_text"] = st["text"]
             themes_out[name]["status_since"] = st["since"]
@@ -225,6 +234,8 @@ def emit_snapshot(
                 "theme": name, "rank": int(r["rank"]), "score": r["score"],
                 "zone": r["zone"], "reason": r["reason"],
                 "status": st["status"], "status_text": st["text"], "status_since": st["since"],
+                "last_buy": last_buy, "weeks_since_buy": weeks_buy,
+                "stage": SEL.stage(r.get("oscillator")),
                 "in_cycle": bool(r["in_cycle"]),
                 "oscillator": r.get("oscillator"),
                 "osc_slope": r.get("osc_slope"),
@@ -320,6 +331,50 @@ def emit_snapshot(
         actions.append(row)
     actions.sort(key=lambda a: (ACTION_ORDER.index(a["status"]), a["theme"]))
 
+    # ---- decisions: rising now, buying range, the 3 bets, industries
+    by_name = {sec["theme"]: sec for sec in sectors_out}
+    ranges = SEL.buy_range(sectors_out, fresh_weeks=int(config.get("fresh_cycle_weeks", 8)))
+    per = int(config.get("picks_per_sector", 5))
+    # Bets in the buying range: the strict quality picks first; if fewer than
+    # `per`, top up with early-turn stocks (same fundamental and analyst checks,
+    # a trend test that fits a turn; see engine/quality.early_trend), labelled.
+    for r in ranges:
+        sec = by_name[r["theme"]]
+        strict = [dict(pk, early=False) for pk in (sec.get("picks") or [])][:per]
+        early = []
+        mem = members_enriched.get(r["theme"])
+        if len(strict) < per and mem is not None and "early_eligible" in mem.columns \
+                and r["theme"] in ss.index:
+            m2 = mem.copy()
+            m2["quality_passed"] = m2["early_eligible"].fillna(False).astype(bool)
+            m2 = m2[~m2.index.isin([pk["ticker"] for pk in strict])]
+            ep = sector_picks(r["theme"], m2, ss.loc[r["theme"]], n=per - len(strict),
+                              require_gate=any_gate, require_quality=True)
+            for tk, row in (ep.iterrows() if not ep.empty else []):
+                pk = {"ticker": tk, **{k: v for k, v in row.items()}, "early": True}
+                sig = tech_by_ticker.get(tk)
+                if sig:
+                    pk.update(tech_signal=sig["signal"], tech_stop=sig["stop"], tech_entry=sig["entry"])
+                early.append(pk)
+        sec["bet_stocks"] = strict + early
+        r["n_picks"] = len(sec["bet_stocks"])
+        r["n_early"] = len(early)
+    rising = SEL.rising_now(sectors_out, n=3)
+    bets = SEL.bets(ranges, by_name, n=3, per=int(config.get("picks_per_sector", 5)))
+    for b in bets:
+        b["stocks"] = [{**_stock(pk), "rank": pk.get("sector_pick_rank"), "early": bool(pk.get("early")),
+                        "industry": pk.get("industry"), "tech_signal": pk.get("tech_signal"),
+                        "ret_3m": pk.get("ret_3m"), "atr_extension": pk.get("atr_extension")}
+                       for pk in b["stocks"]]
+    in_range = {r["theme"]: r for r in ranges}
+    for sec in sectors_out:
+        r = in_range.get(sec["theme"])
+        sec["in_range"] = r is not None
+        sec["range_note"] = r["why"] if r else SEL.why_not(sec)
+        sec["range_score"] = r["score"] if r else None
+    bench_3m = next((g.get("bench_3m") for g in group_states.values() if g and g.get("bench_3m") is not None), None)
+    industries = SEL.industries(members_enriched, bench_3m)
+
     # ---- setup scans, pooled across themes
     pull, rally = [], []
     for theme, t in themes_out.items():
@@ -368,6 +423,10 @@ def emit_snapshot(
         },
         "quality_mode": quality_mode,
         "actions": actions,
+        "rising": rising,
+        "buy_range": ranges,
+        "bets": bets,
+        "industries": industries,
         "sectors": sectors_out,
         "technical": tech_out,
         "zones": by_zone,

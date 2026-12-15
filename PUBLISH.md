@@ -125,9 +125,10 @@ morning.
 Cron in Actions is **always UTC** and never adjusts for daylight saving. Scheduled runs are
 queued, so starting 5–30 minutes late is normal.
 
-**Why weekly suits this system.** Decisions are made monthly; a weekly refresh is frequent
-enough to see a position nearing its stop, and infrequent enough that you won't be tempted
-to trade every wiggle.
+**Why weekly suits this system.** Decisions are made weekly on fresh data: every run fetches
+the latest prices and re-checks every company's latest results and analyst estimates. Weekly
+is frequent enough to catch a new cycle, an exit or a stop within days, and infrequent enough
+that you won't be tempted to trade every wiggle.
 
 ### The two things weekly changes
 

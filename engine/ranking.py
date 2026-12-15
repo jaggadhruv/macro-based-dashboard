@@ -341,6 +341,7 @@ def _pick_row(tk, r, theme, s_row, s_score) -> dict:
         "growth_basis": r.get("growth_basis"),
         "results_period": r.get("results_period"),
         "name": r.get("name"),
+        "industry": r.get("industry"),
         "buy_up_to": round(close * (1 + BUY_UP_TO), 2) if close else None,
         "stop": round(close * (1 - STOP_LOSS), 2) if close else None,
     }

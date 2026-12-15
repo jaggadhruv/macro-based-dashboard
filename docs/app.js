@@ -1,8 +1,8 @@
 // Shared helpers for both pages. No dependencies, no build step.
 
-const MARKETS = ['india', 'us'];
+const MARKETS = ['us', 'india'];          // US first, and the default
 let DATA = {};
-let market = new URLSearchParams(location.search).get('m') || 'india';
+let market = new URLSearchParams(location.search).get('m') || 'us';
 
 const pct = (v, d = 1) => v == null ? '—' : (v * 100).toFixed(d) + '%';
 const sgn = (v, d = 1) => v == null ? '—' : (v >= 0 ? '+' : '') + (v * 100).toFixed(d) + '%';

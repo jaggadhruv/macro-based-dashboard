@@ -35,7 +35,7 @@ from engine.cycle import run_theme, rank_members, build_basket
 from engine.gate import apply_gate
 from engine.signals import name_state, group_state
 from engine.technical import scan as technical_scan
-from engine.quality import evaluate as quality_evaluate, trend_health
+from engine.quality import evaluate as quality_evaluate, trend_health, early_trend
 from engine.forward import fetch_forward
 from fetch.prices import update_cache, load_ohlcv, coverage_report, DATA
 from engine.prepare import clean_calendar, fill_gaps, latest_day_note
@@ -49,7 +49,7 @@ LEDGER.mkdir(exist_ok=True)
 
 # Shown on the page next to the update time, so you can tell which code made a
 # snapshot. Change it whenever the code changes.
-CODE_VERSION = "2026-12-15a"
+CODE_VERSION = "2026-12-15c"
 
 BENCHMARK = {"india": "^NSEI", "us": "SPY"}
 
@@ -265,6 +265,8 @@ def process_market(market: str, args) -> dict | None:
     print("  [6/8] Quality screen (every sector member)")
     pool = sorted(theme_map.keys())
     trend_ok = {tk for tk in pool if tk in prices.columns and trend_health(prices[tk])["ok"]}
+    early_ok = {tk for tk in pool if tk in prices.columns and tk not in trend_ok
+                and early_trend(prices[tk])["ok"]}
     print(f"        {len(trend_ok)} of {len(pool)} names are not falling")
 
     fund_df = forward_map = None
@@ -280,7 +282,7 @@ def process_market(market: str, args) -> dict | None:
             warnings_out.append(f"Financial results missing for {n_nodata} of {len(pool)} companies "
                                 "(the source did not answer); they retry next run.")
         # Analyst estimates only for the names still in contention.
-        cands = [tk for tk in pool if tk in trend_ok and tk in fund_df.index
+        cands = [tk for tk in pool if (tk in trend_ok or tk in early_ok) and tk in fund_df.index
                  and bool(fund_df.loc[tk, "passed"])]
         forward_map = {}
         for i, tk in enumerate(cands, 1):
@@ -303,7 +305,7 @@ def process_market(market: str, args) -> dict | None:
     if len(quality) and fund_df is not None:
         # Fundamental quality score, 0-100, among the names that passed: higher
         # return on capital and faster growth on the latest results rank higher.
-        ok = quality[quality["quality_passed"]].index
+        ok = quality[quality["quality_passed"] | quality["early_eligible"]].index
         f = fund_df.reindex(ok)
         parts = [(f.get("roce"), 0.4), (f.get("revenue_growth"), 0.3), (f.get("profit_growth"), 0.3)]
         score = pd.Series(0.0, index=ok)
@@ -313,7 +315,7 @@ def process_market(market: str, args) -> dict | None:
                 score += col.rank(pct=True).fillna(0.5) * w
                 used += w
         quality["fund_score"] = (score / used * 100).round(1) if used else None
-        for col in ("growth_basis", "results_period", "profit_growth", "name"):
+        for col in ("growth_basis", "results_period", "profit_growth", "name", "industry"):
             if col in fund_df.columns:
                 quality[col] = fund_df[col].reindex(quality.index)
     n_pass = int(quality["quality_passed"].sum()) if len(quality) else 0
@@ -371,6 +373,13 @@ def print_headline(markets: list[str]) -> None:
             continue
         d = json.loads(f.read_text())
         print(f"\n  {m.upper()}  (data through {d['data_through']})")
+        rng = d.get("buy_range", [])
+        print("    BUYING RANGE: " + (", ".join(f"{r['theme']} ({r['score']:.0f})" for r in rng) or "none"))
+        for i, bet in enumerate(d.get("bets", []), 1):
+            print(f"    BET {i}: {bet['theme']}  -- {bet['why']}")
+            for st in bet.get("stocks", []):
+                print(f"              {st['ticker']:16s} buy up to {st['buy_up_to'] or 0:10,.2f}  "
+                      f"stop {st['stop'] or 0:10,.2f}")
         acts = d.get("actions", [])
         print("    THIS WEEK" + ("" if acts else ": nothing to do; no sector has a fresh signal"))
         for a in acts:

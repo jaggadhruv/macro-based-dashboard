@@ -25,7 +25,7 @@ python run.py
 
 | File | What it covers |
 |---|---|
-| `HOW_TO_USE.md` | **Start here.** The monthly routine, position sizing, a worked example |
+| `HOW_TO_USE.md` | **Start here.** The weekly routine, position sizing, a worked example |
 | `GUIDE.md` | Setup, validating before risking money |
 | `CONCEPTS.md` | Every concept used and the reasoning behind it |
 | `PUBLISH.md` | Hosting it free on GitHub Pages, auto-refreshed weekly and on every code upload |

@@ -283,7 +283,7 @@ returns do not predict the next one.</div>
 <div class="tabs" role="tablist">{''.join(tabs)}</div>
 {''.join(panels)}
 
-<footer>Built from cached daily closes. Re-run monthly. Every call is written to
+<footer>Built from cached daily closes. Re-run weekly. Every call is written to
 the ledger before you act on it.</footer>
 </div>
 <script>

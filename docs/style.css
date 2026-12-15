@@ -244,5 +244,73 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 .act .names{margin-top:7px;font-family:var(--mono);font-size:12.5px}
 .fsub{display:block;font-size:11px;color:var(--ink-2)}
 .pick .trade{white-space:normal;line-height:1.6}
-.act td.wrap{white-space:normal;min-width:230px;max-width:340px}
-@media(max-width:640px){.act th.wrap,.act td.wrap{display:none}}
+.act td.wcol{white-space:normal;min-width:230px;max-width:340px}
+@media(max-width:640px){.act th.wcol,.act td.wcol{display:none}}
+
+/* ===================== Decision page: numbered, colour-coded sections ===================== */
+:root{--c1:#2563B8;--c2:#1F7A55;--c3:#A86E05;--c4:#6B4FB8;--c5:#5A665F;
+      --c1bg:rgba(37,99,184,.07);--c2bg:rgba(31,122,85,.07);--c3bg:rgba(168,110,5,.08);
+      --c4bg:rgba(107,79,184,.07);--c5bg:rgba(90,102,95,.06)}
+@media(prefers-color-scheme:dark){:root{--c1:#79A8EC;--c2:#5CC59B;--c3:#E0B04E;--c4:#AE97F0;--c5:#8B978F;
+      --c1bg:rgba(121,168,236,.08);--c2bg:rgba(92,197,155,.08);--c3bg:rgba(224,176,78,.09);
+      --c4bg:rgba(174,151,240,.08);--c5bg:rgba(139,151,143,.07)}}
+.jump{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 20px}
+.jump a{font-family:var(--mono);font-size:12px;text-decoration:none;color:var(--ink);
+        padding:6px 11px;border-radius:999px;border:1px solid var(--rule);background:var(--card)}
+.jump a b{display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;border-radius:50%;
+          color:#fff;font-size:10.5px;margin-right:6px}
+.sec{border:1px solid var(--rule);border-left:5px solid var(--sc);border-radius:6px;background:var(--card);
+     margin:0 0 24px;overflow:hidden;scroll-margin-top:12px}
+.sec>.sh{background:var(--sbg);padding:15px 20px 13px;border-bottom:1px solid var(--rule)}
+.sec>.sh h2{margin:0;font-size:19px;letter-spacing:-.01em;color:var(--ink);text-transform:none;font-family:var(--sans)}
+.sec>.sh h2 .no{display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;border-radius:50%;
+                background:var(--sc);color:#fff;font-size:13px;margin-right:9px;vertical-align:2px;font-family:var(--mono)}
+.sec>.sh p{margin:5px 0 0;color:var(--ink-2);font-size:13.5px;max-width:900px}
+.sec>.sb{padding:16px 20px 18px}
+.s1{--sc:var(--c1);--sbg:var(--c1bg)} .s2{--sc:var(--c2);--sbg:var(--c2bg)}
+.s3{--sc:var(--c3);--sbg:var(--c3bg)} .s4{--sc:var(--c4);--sbg:var(--c4bg)} .s5{--sc:var(--c5);--sbg:var(--c5bg)}
+.jump .j1 b{background:var(--c1)} .jump .j2 b{background:var(--c2)} .jump .j3 b{background:var(--c3)}
+.jump .j4 b{background:var(--c4)} .jump .j5 b{background:var(--c5)}
+.sub2{font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);margin:18px 0 8px}
+.sub2:first-child{margin-top:0}
+/* bars */
+.mbar{display:inline-block;width:70px;height:7px;border-radius:4px;background:var(--rule);vertical-align:middle;position:relative;overflow:hidden}
+.mbar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--sc,var(--c1))}
+.oscbar{display:inline-block;width:84px;height:8px;border-radius:4px;vertical-align:middle;position:relative;
+        background:linear-gradient(90deg,var(--c2bg) 0 25%,var(--rule) 25% 75%,var(--c3bg) 75% 100%)}
+.oscbar i{position:absolute;top:-3px;width:3px;height:14px;border-radius:2px;background:var(--ink)}
+/* pills */
+.stage{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.05em;padding:2px 7px;border-radius:3px}
+.stage-Early{background:var(--c2bg);color:var(--c2)} .stage-Mid{background:var(--c1bg);color:var(--c1)}
+.stage-Late{background:var(--c3bg);color:var(--c3)} .stage-Extended{background:rgba(166,61,47,.1);color:var(--short)}
+.inr{color:var(--c2);font-weight:700} .outr{color:var(--ink-2);font-size:12px}
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.dcard{border:1px solid var(--rule);border-top:3px solid var(--sc);border-radius:5px;padding:13px 15px;background:var(--card)}
+.dcard .k{font-family:var(--mono);font-size:11px;color:var(--ink-2);letter-spacing:.05em}
+.dcard .t{font-size:17px;font-weight:700;margin:3px 0 8px}
+.dcard dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-size:13px}
+.dcard dt{color:var(--ink-2)} .dcard dd{margin:0;text-align:right;font-family:var(--mono)}
+.dcard .note{margin-top:9px;font-size:12.5px;color:var(--ink-2)}
+.dcard .note.warnish{color:var(--c3)}
+.why{font-size:13px;color:var(--ink-2);margin-top:4px}
+.score3{display:flex;height:9px;border-radius:5px;overflow:hidden;margin:8px 0 4px;background:var(--rule)}
+.score3 i{display:block;height:100%} .score3 .a{background:var(--c4)} .score3 .b{background:var(--c1)} .score3 .c{background:var(--c2)}
+.legend3{font-size:11.5px;color:var(--ink-2)} .legend3 span{margin-right:12px;white-space:nowrap}
+.legend3 i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+/* bets */
+.bet{border:1px solid var(--rule);border-radius:6px;margin:0 0 18px;overflow:hidden}
+.bet .bh{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;padding:12px 15px;background:var(--c4bg);border-bottom:1px solid var(--rule)}
+.bet .bh .n{font-family:var(--mono);font-weight:700;color:var(--c4)}
+.bet .bh .nm{font-size:17px;font-weight:700}
+.bet .bh .sc{margin-left:auto;font-family:var(--mono);font-size:12.5px;color:var(--ink-2)}
+.bet .bb{padding:4px 15px 12px}
+.bet table td{vertical-align:top}
+.buy{font-weight:700;color:var(--c2)} .stp{color:var(--short)}
+.empty{padding:14px 16px;border:1px dashed var(--rule);border-radius:5px;color:var(--ink-2);font-size:13.5px}
+details.more>summary{cursor:pointer;font-family:var(--mono);font-size:13px;padding:12px 16px;border:1px solid var(--rule);
+        border-radius:6px;background:var(--card);margin-bottom:14px}
+details.more[open]>summary{margin-bottom:18px}
+@media(max-width:640px){.sec>.sb{padding:12px 12px 14px}.sec>.sh{padding:12px 14px}.hide-sm{display:none}}
+td.wcol,th.wcol{white-space:normal;min-width:170px;max-width:215px}
+#rank-table td:last-child{white-space:normal;min-width:190px;max-width:260px}

@@ -10,19 +10,19 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
-<title>Theme detail</title>
+<title>Sector detail</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="wrap">
 
 <nav>
-  <a href="index.html">Overview</a>
-  <a href="themes.html" class="active">Theme detail</a>
+  <a href="index.html">What to buy</a>
+  <a href="themes.html" class="active">Sector detail</a>
 </nav>
 
 <header>
-  <h1>Theme detail</h1>
+  <h1>Sector detail</h1>
   <div class="sub" id="stamp">Loading…</div>
 </header>
 
@@ -112,7 +112,7 @@ function qualityPicks(t) {
         <td class="num">${num(p.close)}</td>
         <td class="num"><strong>${num(p.buy_up_to)}</strong></td>
         <td class="num neg">${num(p.tech_stop || p.stop)}</td>
-        <td class="muted wrap" style="font-size:12px;white-space:normal;min-width:220px">${p.fwd_summary || 'no analyst coverage'}</td>
+        <td class="muted wcol" style="font-size:12px;white-space:normal;min-width:220px">${p.fwd_summary || 'no analyst coverage'}</td>
         <td><span class="tag s-${p.setup}">${p.setup ?? '—'}</span>${p.tech_signal
           ? ` <span class="sig-${p.tech_signal}">${p.tech_signal}</span>` : ''}</td></tr>`;
     }).join('') + '</tbody></table></div>';

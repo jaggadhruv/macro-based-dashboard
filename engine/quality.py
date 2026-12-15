@@ -98,6 +98,37 @@ def trend_health(close: pd.Series, as_of: pd.Timestamp | None = None,
     }
 
 
+EARLY = {
+    "max_drawdown_from_high": 0.35,   # within 35% of the 52-week high
+    "no_new_low_sessions": 42,        # no fresh 52-week low in about two months
+}
+
+
+def early_trend(close: pd.Series, cfg: dict | None = None) -> dict:
+    """
+    A softer trend test for stocks in a sector that is just turning: the stock
+    itself has turned up (above a rising 50-day, up over the last month), is not
+    far off its high, and has not made a new low recently. Used only to fill the
+    bets in sectors in the buying range, and always labelled "early turn".
+    """
+    c = {**EARLY, **(cfg or {})}
+    s = close.dropna()
+    if len(s) < 260:
+        return {"ok": False, "reasons": ["under a year of price history"]}
+    px = float(s.iloc[-1])
+    ma50 = s.rolling(50).mean()
+    m50, m50_prev = float(ma50.iloc[-1]), float(ma50.iloc[-11])
+    yr = s.iloc[-252:]
+    dd = px / float(yr.max()) - 1.0
+    days_since_low = len(yr) - 1 - int(np.argmin(yr.values))
+    r1 = px / float(s.iloc[-22]) - 1.0
+    checks = {"above_rising_50d": px > m50 and m50 > m50_prev,
+              "up_1m": r1 > 0,
+              "near_high": dd >= -c["max_drawdown_from_high"],
+              "no_recent_low": days_since_low > c["no_new_low_sessions"]}
+    return {"ok": all(checks.values()), "checks": checks}
+
+
 def evaluate(
     tickers: list[str],
     close: pd.DataFrame,
@@ -119,6 +150,8 @@ def evaluate(
             continue
         th = trend_health(close[tk])
         reasons = list(th["reasons"])
+        early_ok = (not th["ok"]) and early_trend(close[tk])["ok"]
+        fund_ok = fwd_ok = True
         row = {
             "ticker": tk,
             "trend_ok": th["ok"],
@@ -130,7 +163,7 @@ def evaluate(
         if fundamentals is not None:
             if tk in fundamentals.index:
                 g = fundamentals.loc[tk]
-                row["fund_ok"] = bool(g["passed"])
+                row["fund_ok"] = fund_ok = bool(g["passed"])
                 row["revenue_growth"] = g.get("revenue_growth")
                 row["profit_growth"] = g.get("profit_growth")
                 row["roce"] = g.get("roce")
@@ -139,7 +172,7 @@ def evaluate(
                     reasons.append("fundamentals: " + (
                         "financial data unavailable" if why == "no_data" else why))
             else:
-                row["fund_ok"] = False
+                row["fund_ok"] = fund_ok = False
                 reasons.append("fundamentals not screened")
 
         # ---- forward
@@ -160,11 +193,15 @@ def evaluate(
                 "target_upside": f.get("target_upside"),
             })
             if fs["fwd_reject"]:
+                fwd_ok = False
                 reasons.append("forward: " + fs["fwd_reject"])
             if require_forward_coverage and fs["coverage"] == "none":
                 reasons.append("forward: no analyst coverage")
 
         row["quality_passed"] = not reasons
+        # Passes everything except the strict trend test, and its own chart has
+        # turned up: a candidate only for sectors in the buying range.
+        row["early_eligible"] = bool(early_ok and fund_ok and fwd_ok and fundamentals is not None)
         row["quality_reasons"] = "; ".join(reasons)
         rows.append(row)
 

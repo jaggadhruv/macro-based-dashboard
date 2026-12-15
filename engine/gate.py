@@ -51,7 +51,7 @@ def _safe(d, *keys):
     return None
 
 
-REFRESH_DAYS = 35          # results are quarterly; re-check about monthly
+REFRESH_DAYS = 6           # re-checked every weekly run, so new quarterly results show within a week
 MAX_FAILS_IN_A_ROW = 8     # the source has stopped answering: stop asking this run
 _fails = {"n": 0}
 
@@ -122,11 +122,10 @@ def fetch_fundamentals(ticker: str, refresh_days: int = REFRESH_DAYS) -> dict:
 
     Growth is measured on the latest quarters where the source has them (see
     latest_growth), so a company whose last two quarters turned down is caught
-    months before its annual report shows it. Refreshed about monthly, spread by
-    ticker so they do not all expire in the same week. If a refresh fails, the
+    months before its annual report shows it. Re-checked on every weekly run, so a
+    company that reports this week is judged on it by the next run. If a refresh fails, the
     last good record is kept (marked stale) rather than replaced by nothing.
     """
-    import zlib
     path = CACHE / f"{ticker.replace('.', '_')}.json"
     old = None
     if path.exists():
@@ -135,8 +134,8 @@ def fetch_fundamentals(ticker: str, refresh_days: int = REFRESH_DAYS) -> dict:
         except Exception:
             old = None
         age = (time.time() - path.stat().st_mtime) / 86400
-        due = refresh_days + zlib.crc32(ticker.encode()) % 14
-        if old is not None and age < due and "growth_basis" in old:
+        due = refresh_days
+        if old is not None and age < due and "growth_basis" in old and "industry" in old:
             return old
     if _fails["n"] >= MAX_FAILS_IN_A_ROW:
         if old and old.get("ok"):
@@ -158,6 +157,7 @@ def fetch_fundamentals(ticker: str, refresh_days: int = REFRESH_DAYS) -> dict:
 
         rec["market_cap"] = _safe(info, "marketCap")
         rec["sector"] = info.get("sector")
+        rec["industry"] = info.get("industry")
         rec["name"] = info.get("shortName") or info.get("longName")
 
         rev_q, rev_a = _series(qfin, "Total Revenue", "TotalRevenue"), _series(fin, "Total Revenue", "TotalRevenue")
@@ -270,6 +270,7 @@ def apply_gate(
             "interest_cover": ic,
             "market_cap": mc,
             "sector": f.get("sector"),
+            "industry": f.get("industry"),
             "name": f.get("name"),
             "growth_basis": f.get("growth_basis"),
             "results_period": f.get("results_period"),

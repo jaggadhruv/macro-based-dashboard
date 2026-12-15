@@ -156,7 +156,7 @@ def parse_forward(info: dict, eps_trend, eps_revisions, price: float | None) -> 
 
 # ---------------------------------------------------------------- fetch
 
-def fetch_forward(ticker: str, price: float | None = None, refresh_days: int = 7) -> dict:
+def fetch_forward(ticker: str, price: float | None = None, refresh_days: int = 6) -> dict:
     path = CACHE / f"{ticker.replace('.', '_').replace('^', '_')}.json"
     if path.exists() and (time.time() - path.stat().st_mtime) / 86400 < refresh_days:
         try:
