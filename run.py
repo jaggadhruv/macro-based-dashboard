@@ -13,9 +13,9 @@ pages, starts a local server and opens your browser.
     python run.py --no-serve     produce files only, do not open a browser
     python run.py --no-gate      skip the fundamental screen (faster)
 
-The refresh decision: prices are re-downloaded when there is no cache at all,
-or when the newest cached date is more than one weekend behind today. Otherwise
-the cache is reused, which makes re-runs instant.
+Prices: every run (unless --offline) downloads the latest prices. Companies
+already saved get the last couple of weeks only; new ones get full history.
+So a report is always built on the newest close the source has.
 """
 
 from __future__ import annotations
@@ -37,8 +37,8 @@ from engine.signals import name_state, group_state
 from engine.technical import scan as technical_scan
 from engine.quality import evaluate as quality_evaluate, trend_health
 from engine.forward import fetch_forward
-from engine.ranking import _name_strength
 from fetch.prices import update_cache, load_ohlcv, coverage_report, DATA
+from engine.prepare import clean_calendar, fill_gaps, latest_day_note
 from report.dashboard import build_dashboard
 from report.snapshot import emit_snapshot
 from themes import INDIA_THEMES, US_THEMES, all_tickers
@@ -46,6 +46,10 @@ from themes import INDIA_THEMES, US_THEMES, all_tickers
 ROOT = Path(__file__).resolve().parent
 LEDGER = ROOT / "ledger"
 LEDGER.mkdir(exist_ok=True)
+
+# Shown on the page next to the update time, so you can tell which code made a
+# snapshot. Change it whenever the code changes.
+CODE_VERSION = "2026-12-15a"
 
 BENCHMARK = {"india": "^NSEI", "us": "SPY"}
 
@@ -61,8 +65,10 @@ CONFIG = {
     "tier1_weight": 0.70,
     "stop_loss": 0.20,
     "max_hold_days": 252,
+    "fresh_cycle_weeks": 8,            # a cycle is a BUY only this soon after it starts
+    "exit_recent_weeks": 4,            # a cycle that ended this recently says EXIT
+    "picks_per_sector": 5,
     "gate_pool": 20,
-    "quality_pool_per_sector": 12,     # candidates screened per sector
     "require_forward_coverage": False, # True = only names with analyst coverage
     "stale_after_days": 4,
     # How often the published site is expected to refresh. The page uses this
@@ -74,19 +80,21 @@ CONFIG = {
 
 # ---------------------------------------------------------------- refresh logic
 
-def needs_refresh(market: str, stale_days: int) -> tuple[bool, str]:
-    """Decide whether to download, and say why. Never silently re-fetch."""
+def needs_refresh(market: str, tickers: list[str]) -> tuple[bool, str]:
+    """Always refresh (incrementally): a run should use the newest close the
+    source has. Returns the reason, for the log."""
     path = DATA / f"{market}_close.parquet"
     if not path.exists():
-        return True, "no cache yet"
+        return True, "no saved prices yet: downloading full history"
     try:
-        last = pd.read_parquet(path, columns=None).index[-1]
+        cols = set(pd.read_parquet(path).columns)
     except Exception as e:
-        return True, f"cache unreadable ({e})"
-    age = (datetime.now() - last.to_pydatetime()).days
-    if age > stale_days:
-        return True, f"cache ends {last.date()} ({age} days old)"
-    return False, f"cache current through {last.date()}"
+        return True, f"saved prices unreadable ({e}): downloading again"
+    missing = [t for t in tickers if t not in cols]
+    if missing:
+        return True, (f"{len(missing)} companies have no saved prices yet "
+                      f"(e.g. {', '.join(missing[:4])}); fetching them in full")
+    return True, "fetching the latest prices"
 
 
 # ---------------------------------------------------------------- one market
@@ -99,20 +107,21 @@ def process_market(market: str, args) -> dict | None:
     print(f"\n{'=' * 62}\n{market.upper()}  |  {len(themes)} themes, {len(tickers)} tickers\n{'=' * 62}")
 
     # ---- 1. prices
-    refresh, why = needs_refresh(market, CONFIG["stale_after_days"])
+    refresh, why = needs_refresh(market, tickers + [bench])
     if args.fresh:
-        refresh, why = True, "--fresh requested"
+        refresh, why = True, "--fresh requested: downloading everything again"
     if args.offline:
-        if refresh and "no cache" in why:
-            print(f"  [1/8] offline mode and {why} -- cannot continue for {market}")
+        if not (DATA / f"{market}_close.parquet").exists():
+            print(f"  [1/8] offline mode and no saved prices -- cannot continue for {market}")
+            print(f"::error::{market.upper()}: no saved prices to run offline")
             return None
-        refresh, why = False, why + " (offline mode)"
+        refresh, why = False, "offline mode: using saved prices"
 
     if refresh:
-        print(f"  [1/8] Downloading prices: {why}")
-        print("        first run takes 3-5 minutes; later runs are incremental")
+        print(f"  [1/8] Prices: {why}")
         try:
-            ohlcv = update_cache(market, tickers + [bench], start=args.start)
+            ohlcv = update_cache(market, tickers + [bench], start=args.start,
+                                 incremental=not args.fresh)
         except Exception as e:
             print(f"        download failed: {e}")
             try:
@@ -129,13 +138,28 @@ def process_market(market: str, args) -> dict | None:
             print(f"        no cache found -- skipping {market}")
             return None
 
+    if args.as_of:                                  # testing aid: replay an earlier date
+        ohlcv = {k: v.loc[:args.as_of] for k, v in ohlcv.items()}
+    warnings_out = []
+    # Clean the prices once, before anything is measured (see engine/prepare.py).
+    ohlcv, odd = clean_calendar(ohlcv, tickers)
+    if odd:
+        recent = [d for d in odd if d >= ohlcv["Close"].index[-1] - pd.Timedelta(days=400)]
+        if recent:
+            warnings_out.append(f"Ignored {len(recent)} date(s) with prices for almost no "
+                                "stocks (index-only sessions): "
+                                + ", ".join(d.strftime("%Y-%m-%d") for d in recent[-5:]))
+    note = latest_day_note(ohlcv["Close"], tickers)
+    if note:
+        warnings_out.append(note)
+    raw_close = ohlcv["Close"]                     # before gap-filling, for the coverage check
+    ohlcv = fill_gaps(ohlcv)
     prices = ohlcv["Close"]
     benchmark = prices[bench].dropna() if bench in prices.columns else None
     if benchmark is None:
         print(f"        WARNING: benchmark {bench} missing; relative strength unavailable")
 
-    warnings_out = []
-    cov = coverage_report(prices)
+    cov = coverage_report(raw_close[[t for t in tickers if t in raw_close.columns]])
     bad = cov[~cov["usable"]]
     if len(bad):
         msg = f"{len(bad)} tickers lack history: " + ", ".join(bad['ticker'].tolist()[:8])
@@ -143,7 +167,8 @@ def process_market(market: str, args) -> dict | None:
         warnings_out.append(msg)
     stale = cov[(cov["stale_days"].fillna(0) > 10) & cov["usable"]]
     if len(stale):
-        msg = f"{len(stale)} tickers stale >10d: " + ", ".join(stale['ticker'].tolist()[:8])
+        msg = (f"{len(stale)} tickers have no prices for over 10 days (renamed, merged or "
+               f"delisted? fix them in themes.py): " + ", ".join(stale['ticker'].tolist()))
         print(f"        {msg}")
         warnings_out.append(msg)
 
@@ -232,42 +257,42 @@ def process_market(market: str, args) -> dict | None:
     else:
         print(f"        no setups met the quality floor today")
 
-    # ---- 5b. quality screen: every name that could be recommended is checked
-    # for trend health, fundamentals and forward expectations. Anything not
-    # screened is ineligible -- "not checked" is never treated as a pass.
-    print("  [6/8] Quality screen")
-    pool: set[str] = set()
-    n_trend_ok = 0
-    for name, ns in nstates.items():
-        ok = [tk for tk in ns.index
-              if tk in prices.columns and trend_health(prices[tk])["ok"]]
-        n_trend_ok += len(ok)
-        if not ok:
-            continue
-        strength = _name_strength(ns.loc[ok])
-        if strength is None:
-            continue
-        pool.update(strength.sort_values(ascending=False)
-                    .head(CONFIG["quality_pool_per_sector"]).index)
-    if len(tech):
-        pool.update(tech.index)
-    pool = sorted(pool)
-    print(f"        {n_trend_ok} of {len(theme_map)} names are not falling; "
-          f"screening {len(pool)} candidates")
+    # ---- 5b. quality screen. EVERY member of every sector is checked, so a
+    # company with strong fundamentals is never missed just because its recent
+    # price move is middling. Three tests, all required (engine/quality.py):
+    # the trend is not falling, the latest results are good, analysts are not
+    # cutting. "Not checked" is never treated as a pass.
+    print("  [6/8] Quality screen (every sector member)")
+    pool = sorted(theme_map.keys())
+    trend_ok = {tk for tk in pool if tk in prices.columns and trend_health(prices[tk])["ok"]}
+    print(f"        {len(trend_ok)} of {len(pool)} names are not falling")
 
     fund_df = forward_map = None
     if not args.no_gate:
         th = {"min_roce": 0.10, "min_market_cap": 2e9} if market == "us" else {}
         fund_df = apply_gate(pool, thresholds=th, verbose=False)
+        n_fund = int(fund_df["passed"].sum())
+        n_nodata = int((fund_df["reasons"] == "no_data").sum())
+        n_stale = int(fund_df.get("stale", pd.Series(dtype=bool)).fillna(False).sum())
+        print(f"        latest results: {n_fund}/{len(fund_df)} pass "
+              f"({n_nodata} without data, {n_stale} on last good data)")
+        if n_nodata > len(pool) * 0.3:
+            warnings_out.append(f"Financial results missing for {n_nodata} of {len(pool)} companies "
+                                "(the source did not answer); they retry next run.")
+        # Analyst estimates only for the names still in contention.
+        cands = [tk for tk in pool if tk in trend_ok and tk in fund_df.index
+                 and bool(fund_df.loc[tk, "passed"])]
         forward_map = {}
-        for i, tk in enumerate(pool, 1):
+        for i, tk in enumerate(cands, 1):
             px = float(prices[tk].dropna().iloc[-1]) if tk in prices.columns else None
-            forward_map[tk] = fetch_forward(tk, price=px)
+            try:
+                forward_map[tk] = fetch_forward(tk, price=px)
+            except Exception as e:
+                forward_map[tk] = {"ok": False, "error": str(e)[:120]}
             if i % 25 == 0:
-                print(f"        forward estimates {i}/{len(pool)}")
+                print(f"        analyst estimates {i}/{len(cands)}")
         covered = sum(1 for f in forward_map.values() if f.get("n_analysts"))
-        print(f"        fundamentals: {int(fund_df['passed'].sum())}/{len(fund_df)} pass; "
-              f"analyst coverage on {covered}/{len(pool)}")
+        print(f"        analyst coverage on {covered}/{len(cands)} candidates")
     else:
         print("        --no-gate: screening on price structure only "
               "(no fundamentals, no forward estimates)")
@@ -275,6 +300,22 @@ def process_market(market: str, args) -> dict | None:
     quality = quality_evaluate(
         pool, prices, fundamentals=fund_df, forward=forward_map,
         require_forward_coverage=CONFIG["require_forward_coverage"])
+    if len(quality) and fund_df is not None:
+        # Fundamental quality score, 0-100, among the names that passed: higher
+        # return on capital and faster growth on the latest results rank higher.
+        ok = quality[quality["quality_passed"]].index
+        f = fund_df.reindex(ok)
+        parts = [(f.get("roce"), 0.4), (f.get("revenue_growth"), 0.3), (f.get("profit_growth"), 0.3)]
+        score = pd.Series(0.0, index=ok)
+        used = 0.0
+        for col, w in parts:
+            if col is not None and col.notna().sum() >= 2:
+                score += col.rank(pct=True).fillna(0.5) * w
+                used += w
+        quality["fund_score"] = (score / used * 100).round(1) if used else None
+        for col in ("growth_basis", "results_period", "profit_growth", "name"):
+            if col in fund_df.columns:
+                quality[col] = fund_df[col].reindex(quality.index)
     n_pass = int(quality["quality_passed"].sum()) if len(quality) else 0
     print(f"        {n_pass}/{len(pool)} pass every quality check")
 
@@ -315,7 +356,8 @@ def process_market(market: str, args) -> dict | None:
                   data_through=prices.index[-1], coverage_warnings=warnings_out,
                   technical=tech, quality=quality,
                   quality_mode="price structure only" if args.no_gate
-                  else "trend + fundamentals + forward estimates")
+                  else "trend + latest-quarter fundamentals + analyst estimates",
+                  code_version=CODE_VERSION)
     return {"market": market, "themes": len(payload)}
 
 
@@ -329,6 +371,15 @@ def print_headline(markets: list[str]) -> None:
             continue
         d = json.loads(f.read_text())
         print(f"\n  {m.upper()}  (data through {d['data_through']})")
+        acts = d.get("actions", [])
+        print("    THIS WEEK" + ("" if acts else ": nothing to do; no sector has a fresh signal"))
+        for a in acts:
+            print(f"    {a['status']:9s} {a['theme']:24s} {a['text']}")
+            for st in a.get("stocks", []):
+                print(f"              {st['ticker']:16s} buy up to {st['buy_up_to'] or 0:10,.2f}  "
+                      f"stop {st['stop'] or 0:10,.2f} ({st['stop_basis']})")
+            if a.get("names"):
+                print(f"              {', '.join(a['names'])}")
 
         for zone, label in (("leading", "LEADING"), ("building", "BUILDING"), ("avoid", "AVOID")):
             names = d.get("zones", {}).get(zone, [])
@@ -396,12 +447,9 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--start", default="2015-01-01")
     ap.add_argument("--max-age", type=int, default=None, metavar="DAYS",
-                    help="refresh when the cache is older than this many days "
-                         "(default 4; the scheduled job passes 1 for a daily site)")
+                    help="kept for compatibility; every run now fetches the latest prices")
+    ap.add_argument("--as-of", default=None, help=argparse.SUPPRESS)
     args = ap.parse_args()
-
-    if args.max_age is not None:
-        CONFIG["stale_after_days"] = args.max_age
 
     markets = ["india", "us"] if args.market == "both" else [args.market]
     t0 = time.time()
@@ -411,9 +459,13 @@ def main() -> None:
             if process_market(m, args):
                 done.append(m)
         except Exception as e:
-            print(f"\n  {m.upper()} failed: {type(e).__name__}: {e}")
             import traceback
-            traceback.print_exc(limit=3)
+            print(f"\n  {m.upper()} failed: {type(e).__name__}: {e}")
+            traceback.print_exc(limit=5)
+            here = [fr for fr in traceback.extract_tb(e.__traceback__) if str(ROOT) in fr.filename]
+            where = (f" at {Path(here[-1].filename).relative_to(ROOT)} line {here[-1].lineno}"
+                     f" ({here[-1].line})") if here else ""
+            print(f"::error::{m.upper()} crashed: {type(e).__name__}: {str(e)[:300]}{where}")
 
     if not done:
         print("\nNothing was produced. Check the messages above.")

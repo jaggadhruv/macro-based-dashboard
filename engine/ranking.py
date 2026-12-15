@@ -260,10 +260,26 @@ def _is_eligible(r: pd.Series, max_extension: float, require_gate: bool,
     return None
 
 
+STOP_LOSS = 0.20     # the system's stop: 20% under the entry (CONFIG["stop_loss"])
+BUY_UP_TO = 0.03     # do not chase more than 3% above the last close
+
+
+def _num(v):
+    try:
+        f = float(v)
+        return None if np.isnan(f) else f
+    except (TypeError, ValueError):
+        return None
+
+
 def _pick_row(tk, r, theme, s_row, s_score) -> dict:
     """
-    Sector strength + the name's own strength + forward expectations:
-    35% sector, 32% name, 18% forward.
+    Sector strength + the name's own technical strength + fundamental quality on
+    the latest results + forward expectations:
+    30% sector, 27% name, 13% fundamentals, 15% forward (then the setup adjustment).
+    A name with no fundamental score (not screened) gets a neutral 50, the same
+    rule as forward estimates below; it cannot be a pick anyway unless it passed
+    the quality gate.
 
     A name with NO analyst coverage is scored with a neutral forward score of 50
     -- "no information" is treated as "average expectations".
@@ -280,8 +296,12 @@ def _pick_row(tk, r, theme, s_row, s_score) -> dict:
     fwd = r.get("fwd_score")
     has_fwd = fwd is not None and not (isinstance(fwd, float) and np.isnan(fwd))
     fwd_eff = float(fwd) if has_fwd else 50.0
-    base = 0.35 * s_score + 0.32 * float(r["name_score"]) + 0.18 * fwd_eff
+    fund = _num(r.get("fund_score"))
+    fund_eff = fund if fund is not None else 50.0
+    base = (0.30 * s_score + 0.27 * float(r["name_score"]) + 0.13 * fund_eff
+            + 0.15 * fwd_eff)
     combined = base + SETUP_ADJ.get(setup, 0.0)
+    close = _num(r.get("close"))
     if bool(s_row.get("in_cycle")):
         combined += 5.0          # the theme has actually triggered
     return {
@@ -316,6 +336,13 @@ def _pick_row(tk, r, theme, s_row, s_score) -> dict:
         "n_analysts": r.get("n_analysts"),
         "drawdown_from_high": r.get("drawdown_from_high"),
         "quality_passed": r.get("quality_passed"),
+        "fund_score": fund,
+        "profit_growth": r.get("profit_growth"),
+        "growth_basis": r.get("growth_basis"),
+        "results_period": r.get("results_period"),
+        "name": r.get("name"),
+        "buy_up_to": round(close * (1 + BUY_UP_TO), 2) if close else None,
+        "stop": round(close * (1 - STOP_LOSS), 2) if close else None,
     }
 
 

@@ -28,21 +28,22 @@ python run.py
 | `HOW_TO_USE.md` | **Start here.** The monthly routine, position sizing, a worked example |
 | `GUIDE.md` | Setup, validating before risking money |
 | `CONCEPTS.md` | Every concept used and the reasoning behind it |
-| `PUBLISH.md` | Hosting it free on GitHub Pages, auto-refreshed daily |
+| `PUBLISH.md` | Hosting it free on GitHub Pages, auto-refreshed weekly and on every code upload |
 
 ## Layout
 
 ```
 themes.py           your universe, grouped into themes      ← edit this
 run.py              the only entrypoint; CONFIG holds the knobs ← and this
-engine/cycle.py     oscillator, signals, ranking, baskets
+engine/cycle.py     oscillator, signals, ranking, baskets, BUY/HOLD/EXIT status
 engine/signals.py   MA distance + slope, ATR extension, RVol, setups
 engine/ranking.py   sector scores, zones, drivers, top picks
 engine/technical.py trend template, base/squeeze detection, entry+stop+target
 engine/forward.py   analyst estimate revisions, forward growth, hard rejects on cuts
 engine/quality.py   the gate every recommendation passes: not falling + fundamentals + forward
-engine/gate.py      fundamental screen
-fetch/prices.py     OHLCV fetch and cache
+engine/gate.py      fundamental screen on the latest quarters
+engine/prepare.py   price clean-up before anything is measured
+fetch/prices.py     OHLCV fetch and cache (date repair, new tickers fetched in full)
 report/snapshot.py  JSON emitter for the static site
 report/dashboard.py standalone local HTML (opens without a server)
 docs/               the published site

@@ -15,24 +15,39 @@ cd macro_rotation
 python run.py
 ```
 
-It refreshes prices if they're stale, processes both markets, prints a summary, and opens
-the dashboard. Two to eight minutes depending on whether it needs to download.
+It downloads the latest prices (every run; only the last couple of weeks unless a company
+is new), processes both markets, prints the **This week** list in the terminal, and opens
+the dashboard. Two to eight minutes depending on how much it needs to download.
 
 **Read in this order. The order is the method — it stops you starting from a ticker you
 already like and reasoning backwards.**
 
 | Step | Where | The question you're answering |
 |---|---|---|
-| 1 | Zone blocks | Is anything **green**? Where is money rotating? |
-| 2 | Zone blocks | What's **amber**? What should I be watching for next month? |
-| 3 | Zone blocks | What's **red**? What do I refuse to buy this month, whatever it looks like? |
-| 4 | **Inside each green sector** | Which 5 names in *that* sector? Shown right under it |
-| 5 | Top 5 picks | The cross-sector view, capped at two per sector |
-| 6 | Technical setups | Is today a sensible entry price? |
-| 7 | Theme detail | Only if something looked odd and I want to know why |
+| 1 | **This week** (top of the page) | What do I do? One line per sector that needs action |
+| 2 | Zone blocks | Where is money rotating, what is building, what do I refuse to buy? |
+| 3 | Inside each sector | Its quality picks: fundamentals, buy-up-to price and stop |
+| 4 | Top 5 picks | The strongest names across sectors (not buy signals on their own) |
+| 5 | Technical setups | Is today a sensible entry price? |
+| 6 | Theme detail | The cycle chart, past cycles, picks and drivers for one sector |
 
-**If nothing is green, you are done. Buy nothing.** Most months should end here. A
-rotation system that finds something to do every month isn't a rotation system.
+**The statuses in This week:**
+
+| Status | Meaning | What to do |
+|---|---|---|
+| **BUY** | A new cycle started in the last 8 weeks | Buy the listed stocks, up to the "buy up to" price, and place the stop |
+| **EXIT** | The cycle ended in the last 4 weeks (take-profit signal, basket stop or 12-month limit) | Sell what you hold from that sector |
+| **GET READY** | The oscillator is in the buy zone and may turn up | Nothing yet; have the list ready |
+| **HOLD** | A cycle has run for more than 8 weeks | Keep what you hold; start nothing new, the cheap part has passed |
+| **WATCH** | Building, no signal yet | A watchlist only |
+| **AVOID** | Weak and still deteriorating | Do not buy here |
+
+**If This week says nothing to do, you are done. Buy nothing.** Most weeks look like that.
+A rotation system that finds something to do every week isn't a rotation system.
+
+The 8 weeks and 4 weeks are `fresh_cycle_weeks` and `exit_recent_weeks` in `run.py` CONFIG.
+The stop is 20% under the entry (the system's basket stop), or the chart stop where a
+technical setup gives a tighter one.
 
 ---
 
@@ -48,8 +63,12 @@ EVERY RECOMMENDATION PASSED  ✓ not falling  ✓ fundamentals  ✓ estimates no
 months, no fresh 52-week low. A short pullback inside an uptrend is allowed; a decline is
 not. Low *share price* is irrelevant — only falling matters.
 
-**Fundamentals** — revenue and profit growing, returns above the cost of capital, debt
-under control.
+**Fundamentals** — on the **latest results**: sales and profit growing over the last four
+quarters against the four before (or the latest quarter against a year earlier, or the last
+year, whichever the source has), return on capital above the bar, debt under control.
+Every member of every sector is checked, not just the strongest movers, and results are
+re-checked about monthly. The picks show a fundamental score (0–100) and say which basis was
+used ("TTM", "latest qtr", "annual").
 
 **Estimates not being cut** — analysts haven't cut EPS estimates more than 5% in 90 days,
 aren't net cutting, and don't expect a loss or a sharp earnings fall.
@@ -60,6 +79,21 @@ with rising estimates *and* high coverage is the strongest case the tool produce
 
 If the bar shows fundamentals and estimates **struck through**, that run used `--no-gate`
 and checked price structure only. Run without it before acting.
+
+---
+
+## Part 1c — Keeping the report current
+
+- **Every run fetches the latest prices.** Uploading code to GitHub runs the whole pipeline
+  too, so the site always reflects the code in the repo.
+- **The header says which code made the page** (`code 2026-12-15a`). "code: old version"
+  means the snapshot predates these changes: run the workflow.
+- **A failed run is red, not silent.** If a market crashes, the run fails and its last check
+  prints the reason. The page keeps the previous snapshot and its date shows how old it is.
+- **Bad dates in the free data are handled** (index-only sessions, half-filled last days,
+  timestamps Yahoo writes differently); the page lists anything it ignored.
+- To start the prices over: **Actions → Update and publish → Run workflow**, tick
+  "Download all prices again".
 
 ---
 

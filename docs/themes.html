@@ -78,6 +78,66 @@ function driversTable(rows) {
     </tr>`).join('') + '</tbody></table>';
 }
 
+const stCls = s => (s || 'NONE').replace(' ', '-');
+
+function qualityPicks(t) {
+  const picks = t.picks || [];
+  const note = t.status === 'BUY' ? '<strong>Buy these.</strong> A new cycle started recently.'
+    : t.status === 'HOLD' ? '<strong>Not a buy list now:</strong> the cycle is mature. Keep what you hold.'
+    : t.status === 'GET READY' ? '<strong>Have these ready:</strong> the cycle may start soon.'
+    : '<strong>For reference:</strong> no fresh cycle in this sector.';
+  if (!picks.length) return `<h2 style="margin-top:20px">Quality picks</h2>
+    <p class="hint">No member passes every check today (fundamentals on the latest results, a
+    trend that is not falling, analysts not cutting, and a buyable chart).</p>`;
+  return `<h2 style="margin-top:20px">Quality picks</h2>
+    <p class="hint">${note} Each one passed the fundamental check on its latest results, is not
+    in a falling trend, has analysts not cutting estimates, and is neither below a falling
+    50-day nor stretched. Ranked on sector strength, its own strength, fundamental quality and
+    analyst expectations.</p>
+    <div class="scroll"><table><thead><tr><th>#</th><th>Stock</th><th class="num">Score</th>
+    <th>Fundamentals (latest results)</th><th class="num">Close</th><th class="num">Buy up to</th>
+    <th class="num">Stop</th><th>Analysts</th><th>Chart</th></tr></thead><tbody>` +
+    picks.map(p => {
+      const g = [];
+      if (p.revenue_growth != null) g.push(`sales ${sgn(p.revenue_growth, 0)}`);
+      if (p.profit_growth != null) g.push(`profit ${sgn(p.profit_growth, 0)}`);
+      if (p.roce != null) g.push(`ROCE ${pct(p.roce, 0)}`);
+      return `<tr><td>${p.sector_pick_rank}</td>
+        <td><strong>${p.ticker}</strong>${p.in_basket ? ' <span class="tag s-pullback">in basket</span>' : ''}</td>
+        <td class="num"><strong>${num(p.pick_score, 0)}</strong></td>
+        <td>${p.fund_score != null ? `<strong>${num(p.fund_score, 0)}</strong> · ` : ''}${g.join(' · ')}
+          <span class="muted" style="font-size:11px;display:block" title="growth measured on: ${p.growth_basis || ''}">${p.growth_basis
+            ? (p.growth_basis.startsWith('last 4') ? 'TTM' : p.growth_basis.startsWith('latest quarter') ? 'latest qtr vs year ago' : 'annual')
+              + (p.results_period ? ', results to ' + p.results_period : '') : ''}</span></td>
+        <td class="num">${num(p.close)}</td>
+        <td class="num"><strong>${num(p.buy_up_to)}</strong></td>
+        <td class="num neg">${num(p.tech_stop || p.stop)}</td>
+        <td class="muted wrap" style="font-size:12px;white-space:normal;min-width:220px">${p.fwd_summary || 'no analyst coverage'}</td>
+        <td><span class="tag s-${p.setup}">${p.setup ?? '—'}</span>${p.tech_signal
+          ? ` <span class="sig-${p.tech_signal}">${p.tech_signal}</span>` : ''}</td></tr>`;
+    }).join('') + '</tbody></table></div>';
+}
+
+function cyclesTable(cycles) {
+  const c = cycles || [];
+  if (!c.length) return '';
+  const wins = c.filter(x => x.ret > 0).length;
+  const avg = c.reduce((a, x) => a + x.ret, 0) / c.length;
+  const days = c.reduce((a, x) => a + x.days, 0) / c.length;
+  const worst = Math.min(...c.map(x => x.dd));
+  const why = { signal: 'take-profit signal', stop: 'basket stop', time_stop: '12-month limit' };
+  const last = c.slice(-6).reverse();
+  return `<h2 style="margin-top:20px">Past cycles</h2>
+    <p class="hint">${c.length} completed cycles in this sector: <strong>${wins} of ${c.length}</strong>
+    made money, average <strong>${sgn(avg)}</strong> over about ${Math.round(days / 30)} months,
+    worst drawdown inside a cycle ${pct(worst)}. The six most recent:</p>
+    <div class="scroll"><table><thead><tr><th>Entry</th><th>Exit</th><th class="num">Days</th>
+    <th class="num">Return</th><th class="num">Worst drawdown</th><th>Ended by</th></tr></thead><tbody>` +
+    last.map(x => `<tr><td>${x.entry}</td><td>${x.exit}</td><td class="num">${x.days}</td>
+      <td class="num ${cls(x.ret)}">${sgn(x.ret)}</td><td class="num neg">${pct(x.dd)}</td>
+      <td class="muted">${why[x.reason] || x.reason}</td></tr>`).join('') + '</tbody></table></div>';
+}
+
 function basketTable(members) {
   const held = (members || []).filter(m => m.in_basket).sort((a, b) => a.basket_rank - b.basket_rank);
   if (!held.length) return '';
@@ -163,6 +223,8 @@ function paint(d, ez, xz) {
     <div class="card ${zc}" id="${name}" style="border-left-width:4px">
       <h2>#${t.rank ?? '—'} · ${name} · score ${num(t.score, 0)}
         ${t.in_cycle ? '· in cycle since ' + t.entry_date : ''}</h2>
+      ${t.status ? `<p style="margin:2px 0 10px"><span class="st-tag st-${stCls(t.status)}">${t.status}</span>
+        <span style="margin-left:8px">${t.status_text || ''}</span></p>` : ''}
       <p class="hint">${t.reason ?? ''} ·
         oscillator <strong>${t.oscillator_now ?? '—'}</strong>${
           t.osc_slope == null ? '' : ` (${t.osc_slope >= 0 ? '+' : ''}${num(t.osc_slope, 0)} in a month)`} ·
@@ -174,6 +236,8 @@ function paint(d, ez, xz) {
         <span><span class="dot" style="background:#A63D2F"></span>Exit</span>
       </div>
       <div style="margin-top:16px">${ribbon(t.cycles)}</div>
+      ${cyclesTable(t.cycles)}
+      ${qualityPicks(t)}
       ${basketTable(t.members)}
       <h2 style="margin-top:20px">Top ${(t.drivers || []).length} drivers</h2>
       <p class="hint">The names actually moving this sector, ranked by their contribution to

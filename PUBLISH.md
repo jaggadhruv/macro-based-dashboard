@@ -186,6 +186,9 @@ The last 20 lines say why.
 | **deploy** is red: "Get Pages site failed" | Pages isn't enabled | Step 2 |
 | **Commit snapshot** red: "Permission denied" | Workflow can't push | Settings → Actions → General → Workflow permissions → Read and write |
 | **Sanity-check output** red: "No snapshot files" | Every market failed to download | Open **Refresh snapshots**; usually Yahoo blocking GitHub's servers — re-run later, or run locally and push |
+| **Check code files** red: "... is an older copy" or "is missing" | A file from an older version is still in the repo, or a new file is in the wrong folder | Upload the named file from the latest zip into the folder shown |
+| **Sanity-check output** red: "the refresh FAILED in this run" | That market crashed; the page still shows the previous snapshot | The same step prints the reason under "why ... failed". Send that text if it is not obvious |
+| **deploy** red: "Deployment failed, try again later" | A busy moment on GitHub Pages | The job already retried once after 90 seconds. Click **Re-run failed jobs** |
 | Site loads but says "No snapshot yet" | Deploy ran, refresh didn't | Run the workflow manually |
 | Amber dot on Sunday/Monday | Saturday's run failed | Check the Actions tab |
 | Site shows old data after a run | Browser cache | Hard-refresh: Ctrl-Shift-R |

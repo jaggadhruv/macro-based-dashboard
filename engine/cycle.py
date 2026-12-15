@@ -292,3 +292,83 @@ def run_theme(
         })
 
     return {"theme": theme_name, "oscillator": osc, "signals": sigs, "cycles": results}
+
+
+# ----------------------------------------------------------------------------
+# 6. Where each sector stands today, in plain terms
+# ----------------------------------------------------------------------------
+
+def signal_state(osc: pd.Series, entry_zone: float = 25.0, exit_zone: float = 75.0,
+                 confirm_days: int = 3) -> tuple[str, pd.Timestamp | None]:
+    """The signal machine's state on the last date, and since when.
+    Same rules as cycle_signals: flat -> armed (oscillator in the low zone)
+    -> long (entry confirmed) -> primed (in the high zone) -> flat (exit)."""
+    osc = osc.dropna()
+    state, run, since = "flat", 0, None
+    for date, v in osc.items():
+        if state == "flat":
+            if v <= entry_zone:
+                state, run, since = "armed", 0, date
+        elif state == "armed":
+            run = run + 1 if v > entry_zone else 0
+            if run >= confirm_days:
+                state, run, since = "long", 0, date
+        elif state == "long":
+            if v >= exit_zone:
+                state, run, since = "primed", 0, date
+        elif state == "primed":
+            run = run + 1 if v < exit_zone else 0
+            if run >= confirm_days:
+                state, run, since = "flat", 0, date
+    return state, since
+
+
+def cycle_status(res: dict, zone: str | None, as_of: pd.Timestamp,
+                 fresh_weeks: int = 8, exit_weeks: int = 4,
+                 entry_zone: float = 25.0, exit_zone: float = 75.0,
+                 confirm_days: int = 3) -> dict:
+    """
+    One status per sector, built for acting on, not just reading:
+
+      BUY        a new cycle started within `fresh_weeks`: buy the sector's picks
+      HOLD       a cycle is running but started earlier: keep what you hold,
+                 do not start new positions (the cheap part has passed)
+      EXIT       the cycle ended within `exit_weeks` (take-profit signal, the
+                 basket stop or the time limit): sell this sector's positions
+      GET READY  the oscillator is in the low zone and may turn: prepare a list
+      WATCH      no cycle, but the sector is building
+      AVOID      weak and deteriorating
+      NONE       nothing to do
+    """
+    as_of = pd.Timestamp(as_of)
+    cycles = res.get("cycles") or []
+    last = cycles[-1] if cycles else None
+    state, since = signal_state(res["oscillator"], entry_zone, exit_zone, confirm_days)
+    reasons = {"signal": "take-profit signal", "stop": "basket stop hit",
+               "time_stop": "held the full 12 months"}
+
+    def weeks(d):
+        return (as_of - pd.Timestamp(d)).days / 7.0
+
+    if last is not None and last["exit_reason"] == "open":
+        w = weeks(last["entry_date"])
+        if w <= fresh_weeks:
+            return {"status": "BUY", "since": last["entry_date"],
+                    "text": f"New cycle started {w:.0f} weeks ago: buy the sector's picks"}
+        return {"status": "HOLD", "since": last["entry_date"],
+                "text": f"In a cycle since {pd.Timestamp(last['entry_date']).date()} "
+                        f"({w:.0f} weeks): keep what you hold, no new entries"}
+    if last is not None and weeks(last["exit_date"]) <= exit_weeks:
+        return {"status": "EXIT", "since": last["exit_date"],
+                "text": f"Cycle ended {pd.Timestamp(last['exit_date']).date()} "
+                        f"({reasons.get(last['exit_reason'], last['exit_reason'])}): "
+                        "sell this sector's positions"}
+    if state == "armed":
+        return {"status": "GET READY", "since": since,
+                "text": "Oscillator is in the buy zone; a new cycle starts when it turns up "
+                        f"for {confirm_days} days. Prepare the picks"}
+    if zone == "avoid":
+        return {"status": "AVOID", "since": None, "text": "Weak and still deteriorating"}
+    if zone == "building":
+        return {"status": "WATCH", "since": None, "text": "Building, but no cycle signal yet"}
+    return {"status": "NONE", "since": None, "text": "No cycle signal"}

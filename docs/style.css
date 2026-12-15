@@ -223,3 +223,26 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
      letter-spacing:.04em;text-transform:uppercase;border:1px solid currentColor}
 .cov-high{color:var(--lead)} .cov-medium{color:var(--build)} .cov-low,.cov-none{color:var(--ink-2)}
 .fscore{font-family:var(--mono);font-weight:600}
+
+/* ---- This week: the action list ---- */
+.actbox{border:1px solid var(--rule);border-radius:4px;background:var(--card);margin:0 0 22px;overflow:hidden}
+.actbox>.ahead{padding:14px 18px;border-bottom:1px solid var(--rule)}
+.actbox>.ahead h2{margin:0 0 4px}
+.act{padding:13px 18px;border-top:1px solid var(--rule)}
+.act:first-of-type{border-top:0}
+.act .top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.act .nm{font-weight:700}
+.act .txt{color:var(--ink-2);font-size:13.5px}
+.st-tag{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.06em;
+        padding:2px 8px;border-radius:3px;border:1px solid currentColor;white-space:nowrap}
+.st-BUY{color:var(--long)} .st-EXIT{color:var(--short)} .st-GET-READY,.st-WATCH{color:var(--band)}
+.st-HOLD{color:var(--ink)} .st-AVOID{color:var(--short);opacity:.75} .st-NONE{color:var(--ink-2)}
+.act-BUY{border-left:4px solid var(--long)} .act-EXIT{border-left:4px solid var(--short)}
+.act-GET-READY,.act-WATCH{border-left:4px solid var(--band)} .act-HOLD{border-left:4px solid var(--rule)}
+.act-AVOID{border-left:4px solid var(--short)}
+.act table{margin-top:9px;font-size:13px}
+.act .names{margin-top:7px;font-family:var(--mono);font-size:12.5px}
+.fsub{display:block;font-size:11px;color:var(--ink-2)}
+.pick .trade{white-space:normal;line-height:1.6}
+.act td.wrap{white-space:normal;min-width:230px;max-width:340px}
+@media(max-width:640px){.act th.wrap,.act td.wrap{display:none}}

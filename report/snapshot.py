@@ -29,6 +29,9 @@ from engine.ranking import (
     score_sectors, classify_zone, sector_drivers, top_picks, sector_picks,
     oscillator_slope,
 )
+from engine.cycle import cycle_status
+
+ACTION_ORDER = ["BUY", "EXIT", "GET READY", "HOLD", "WATCH", "AVOID"]
 
 SITE = Path(__file__).resolve().parent.parent / "docs"
 (SITE / "data").mkdir(parents=True, exist_ok=True)
@@ -76,6 +79,7 @@ def emit_snapshot(
     technical: pd.DataFrame | None = None,
     quality: pd.DataFrame | None = None,
     quality_mode: str = "trend + fundamentals + forward estimates",
+    code_version: str | None = None,
 ) -> Path:
     """
     payload        {theme: {"result", "basket", "gate"}} from the cycle engine
@@ -196,8 +200,17 @@ def emit_snapshot(
             themes_out[name]["reason"] = r["reason"]
             themes_out[name]["osc_slope"] = (None if pd.isna(r["osc_slope"])
                                              else round(float(r["osc_slope"]), 1))
+            st = cycle_status(payload[name]["result"], r["zone"], data_through,
+                              fresh_weeks=int(config.get("fresh_cycle_weeks", 8)),
+                              exit_weeks=int(config.get("exit_recent_weeks", 4)),
+                              entry_zone=config.get("entry_zone", 25.0),
+                              exit_zone=config.get("exit_zone", 75.0),
+                              confirm_days=int(config.get("confirm_days", 3)))
+            themes_out[name]["status"] = st["status"]
+            themes_out[name]["status_text"] = st["text"]
+            themes_out[name]["status_since"] = st["since"]
             sp = sector_picks(name, members_enriched.get(name), r,
-                               n=5, require_gate=any_gate,
+                               n=int(config.get("picks_per_sector", 5)), require_gate=any_gate,
                                require_quality=use_quality)
             sp_list = ([{"ticker": tk, **{k: v for k, v in row.items()}}
                         for tk, row in sp.iterrows()] if not sp.empty else [])
@@ -211,6 +224,7 @@ def emit_snapshot(
                 "pick_pool": themes_out[name]["pick_pool"],
                 "theme": name, "rank": int(r["rank"]), "score": r["score"],
                 "zone": r["zone"], "reason": r["reason"],
+                "status": st["status"], "status_text": st["text"], "status_since": st["since"],
                 "in_cycle": bool(r["in_cycle"]),
                 "oscillator": r.get("oscillator"),
                 "osc_slope": r.get("osc_slope"),
@@ -271,6 +285,41 @@ def emit_snapshot(
             pk["tech_target"] = sig["target"]
             pk["tech_rr"] = sig["reward_risk"]
             pk["tech_risk_pct"] = sig["risk_pct"]
+    # ---- the action list: one row per sector that needs doing something
+    def _stock(pk):
+        stop = pk.get("tech_stop") or pk.get("stop")
+        return {"ticker": pk["ticker"], "name": pk.get("name"), "close": pk.get("close"),
+                "buy_up_to": pk.get("buy_up_to"), "stop": stop,
+                "stop_basis": "chart stop" if pk.get("tech_stop") else "20% under entry",
+                "pick_score": pk.get("pick_score"), "setup": pk.get("setup"),
+                "fund_score": pk.get("fund_score"), "fwd_summary": pk.get("fwd_summary"),
+                "revenue_growth": pk.get("revenue_growth"), "profit_growth": pk.get("profit_growth"),
+                "roce": pk.get("roce"), "growth_basis": pk.get("growth_basis"),
+                "rs_1m": pk.get("rs_1m"), "dist_50d": pk.get("dist_50d")}
+
+    actions = []
+    for sec in sectors_out:
+        st, name = sec["status"], sec["theme"]
+        if st == "NONE":
+            continue
+        res = payload[name]["result"]
+        basket = payload[name].get("basket")
+        row = {"status": st, "theme": name, "text": sec["status_text"],
+               "since": sec["status_since"], "zone": sec["zone"],
+               "oscillator": sec.get("oscillator"), "stocks": [], "names": []}
+        if st == "BUY":
+            row["stocks"] = [_stock(pk) for pk in sec["picks"]]
+            if not row["stocks"]:
+                row["text"] += ". No stock in it passes every quality check today"
+        elif st in ("GET READY", "WATCH"):
+            row["stocks"] = [_stock(pk) for pk in sec["picks"][:3]]
+        elif st == "HOLD" and basket is not None and not basket.empty:
+            row["names"] = list(basket.index)
+        elif st == "EXIT" and res.get("cycles"):
+            row["names"] = list(res["cycles"][-1].get("names") or [])
+        actions.append(row)
+    actions.sort(key=lambda a: (ACTION_ORDER.index(a["status"]), a["theme"]))
+
     # ---- setup scans, pooled across themes
     pull, rally = [], []
     for theme, t in themes_out.items():
@@ -298,6 +347,7 @@ def emit_snapshot(
         # compute how long ago the run happened.
         "generated_iso": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "data_through": pd.Timestamp(data_through).strftime("%Y-%m-%d"),
+        "code_version": code_version,
         "config": config,
         "warnings": coverage_warnings or [],
         "gate_applied": any_gate,
@@ -317,6 +367,7 @@ def emit_snapshot(
                                if quality is not None and len(quality) else 0),
         },
         "quality_mode": quality_mode,
+        "actions": actions,
         "sectors": sectors_out,
         "technical": tech_out,
         "zones": by_zone,

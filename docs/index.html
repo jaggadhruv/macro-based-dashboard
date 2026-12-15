@@ -29,6 +29,7 @@
 <div id="market-chips" class="chips"></div>
 <div id="warnings"></div>
 
+<div id="actions"></div>
 <div id="qbar"></div>
 <div id="picks-wrap"></div>
 <div id="zones"></div>
@@ -77,6 +78,64 @@ const ZONE_META = {
               what: 'Bottom-ranked on strength and breadth, with the trend still falling. Momentum screens keep surfacing names from here — that is the trap.' },
 };
 
+const ACT_META = {
+  'BUY':       'A new cycle started in the last few weeks. Buy these, up to the price shown, and place the stop.',
+  'EXIT':      'The cycle has ended. Sell what you hold from this sector.',
+  'GET READY': 'The oscillator is in the buy zone. A new cycle starts when it turns up; have these ready.',
+  'HOLD':      'A cycle has been running for a while. Keep what you hold; do not start new positions, the cheap part has passed.',
+  'WATCH':     'Building, but no cycle signal yet. A watchlist, not a buy.',
+  'AVOID':     'Weak and still deteriorating. Do not buy here.',
+};
+const stCls = s => (s || 'NONE').replace(' ', '-');
+
+function fundCell(p) {
+  if (p.fund_score == null && p.revenue_growth == null) return '<span class="muted">—</span>';
+  const bits = [];
+  if (p.revenue_growth != null) bits.push(`sales ${sgn(p.revenue_growth, 0)}`);
+  if (p.profit_growth != null) bits.push(`profit ${sgn(p.profit_growth, 0)}`);
+  if (p.roce != null) bits.push(`ROCE ${pct(p.roce, 0)}`);
+  return `${p.fund_score != null ? `<strong>${num(p.fund_score, 0)}</strong> ` : ''}<span class="fsub">${
+    bits.join(' · ')}${p.growth_basis ? ` <span title="growth measured on: ${p.growth_basis}">(${
+    p.growth_basis.startsWith('last 4') ? 'TTM' : p.growth_basis.startsWith('latest quarter') ? 'last qtr' : 'annual'})</span>` : ''}</span>`;
+}
+
+function actionStocks(stocks, buy) {
+  if (!stocks.length) return '';
+  return `<div class="scroll"><table><thead><tr><th>Stock</th><th class="num">Close</th>
+    <th class="num">${buy ? 'Buy up to' : 'Would buy up to'}</th><th class="num">Stop</th>
+    <th>Fundamentals</th><th class="wrap">Analysts</th><th>Chart</th></tr></thead><tbody>` +
+    stocks.map(s => `<tr>
+      <td><strong>${s.ticker}</strong>${s.name ? `<span class="fsub">${s.name}</span>` : ''}</td>
+      <td class="num">${num(s.close)}</td>
+      <td class="num"><strong>${num(s.buy_up_to)}</strong></td>
+      <td class="num neg" title="${s.stop_basis}">${num(s.stop)}<span class="fsub">${s.stop_basis}</span></td>
+      <td>${fundCell(s)}</td>
+      <td class="muted wrap" style="font-size:12px">${s.fwd_summary || 'no analyst coverage'}</td>
+      <td><span class="tag s-${s.setup}">${s.setup ?? '—'}</span><span class="fsub">RS 1M ${sgn(s.rs_1m)}</span></td>
+    </tr>`).join('') + '</tbody></table></div>';
+}
+
+function actionBox(d) {
+  const acts = d.actions || [];
+  const fw = d.config?.fresh_cycle_weeks ?? 8;
+  const head = `<div class="ahead"><h2>This week</h2><p class="hint" style="margin:0">
+    One line per sector that needs something done. A sector is a <b>BUY</b> only in the first
+    ${fw} weeks of a new cycle; after that it is <b>HOLD</b>. Every stock listed passed the
+    fundamental, trend and analyst checks and has a buyable chart today.</p></div>`;
+  if (!acts.length) {
+    return `<div class="actbox">${head}<div class="act"><span class="txt">Nothing to do:
+      no sector has a fresh cycle or an exit this week. Most weeks look like this.</span></div></div>`;
+  }
+  return `<div class="actbox">${head}` + acts.map(a => `<div class="act act-${stCls(a.status)}">
+      <div class="top"><span class="st-tag st-${stCls(a.status)}">${a.status}</span>
+        <a class="nm" href="themes.html?m=${market}#${encodeURIComponent(a.theme)}" style="color:inherit">${a.theme}</a>
+        <span class="txt">${a.text}</span></div>
+      <div class="hint" style="margin:4px 0 0">${ACT_META[a.status] || ''}</div>
+      ${actionStocks(a.stocks || [], a.status === 'BUY')}
+      ${(a.names || []).length ? `<div class="names">${a.status === 'EXIT' ? 'Sell: ' : 'Cycle basket: '}${a.names.join(', ')}</div>` : ''}
+    </div>`).join('') + '</div>';
+}
+
 function pickCard(p) {
   const w = Math.max(0, Math.min(100, p.pick_score));
   return `<div class="pick">
@@ -117,7 +176,8 @@ function sectorPickTable(s) {
   return `<div class="zpicks"><table>
     <thead><tr><th>#</th><th>Ticker</th><th class="num">Score</th><th class="num">Close</th>
       <th class="num">RS 1M</th><th class="num">3M</th><th class="num">Ext</th>
-      <th class="num">Fwd</th><th>State</th><th>Entry / stop / target</th></tr></thead><tbody>` +
+      <th class="num">Fwd</th><th>Fundamentals</th><th class="num">Buy up to</th><th class="num">Stop</th>
+      <th>State</th><th>Entry / stop / target</th></tr></thead><tbody>` +
     picks.map(p => `<tr class="${p.tech_signal ? 'has-tech' : ''}">
       <td>${p.sector_pick_rank}</td>
       <td class="${p.sector_pick_rank === 1 ? 'lead-cell' : ''}">${p.ticker}${
@@ -129,6 +189,9 @@ function sectorPickTable(s) {
       <td class="num">${num(p.atr_extension, 1)}</td>
       <td class="num" title="${(p.fwd_summary || 'no analyst coverage').replace(/"/g, '')}">${
         p.fwd_score != null ? `<span class="fscore">${num(p.fwd_score, 0)}</span>` : '<span class="muted">—</span>'}</td>
+      <td>${fundCell(p)}</td>
+      <td class="num">${num(p.buy_up_to)}</td>
+      <td class="num neg">${num(p.tech_stop || p.stop)}</td>
       <td><span class="tag s-${p.setup}">${p.setup ?? '—'}</span></td>
       <td class="trade">${p.tech_signal
         ? `<span class="sig-${p.tech_signal}"><b>${p.tech_signal}</b></span>
@@ -158,12 +221,13 @@ function zoneBlock(zone, sectors) {
       <div class="zhead" data-sec="${zone}-${i}">
         ${showPicks ? `<span class="caret">${openByDefault ? '▾' : '▸'}</span>` : '<span class="caret"></span>'}
         <span class="nm">${s.theme}</span>
+        ${s.status && s.status !== 'NONE' ? `<span class="st-tag st-${stCls(s.status)}">${s.status}</span>` : ''}
         <span class="sc">${num(s.score, 0)}</span>
         <span class="why">${s.reason}</span>
         <span class="mets">
           <span>RS 1M ${sgn(s.rs_1m)}</span>
           <span>breadth ${s.breadth_50d == null ? '—' : s.breadth_50d + '%'}</span>
-          <span>osc ${s.oscillator ?? '—'}${s.osc_slope == null ? '' :
+          <span>osc ${s.oscillator == null ? '—' : num(s.oscillator, 0)}${s.osc_slope == null ? '' :
             ` (${s.osc_slope >= 0 ? '+' : ''}${num(s.osc_slope, 0)}/mo)`}</span>
           <a href="themes.html?m=${market}#${encodeURIComponent(s.theme)}">detail →</a>
         </span>
@@ -171,7 +235,10 @@ function zoneBlock(zone, sectors) {
       ${showPicks
         ? `<div id="sec-${zone}-${i}" ${openByDefault ? '' : 'hidden'}>
              <p class="picknote" style="margin-top:10px">${
-               zone === 'leading' ? '<strong>Best names in this sector to buy.</strong>'
+               s.status === 'BUY' ? '<strong>Buy these.</strong> A new cycle started recently.'
+               : s.status === 'HOLD' ? '<strong>Strongest quality names.</strong> The cycle is mature: keep what you hold, start nothing new.'
+               : s.status === 'EXIT' ? '<strong>The cycle has ended.</strong> For reference only.'
+               : zone === 'leading' ? '<strong>Strongest quality names.</strong> No fresh cycle signal yet, so not a buy list.'
                : zone === 'building' ? '<strong>Watchlist.</strong> The sector has not signalled yet — these are the names to be ready on, not to buy today.'
                : '<strong>For reference.</strong> The sector shows no clear signal, so these carry no sector tailwind.'
              }</p>${sectorPickTable(s)}`
@@ -185,13 +252,14 @@ async function render() {
   const d = await loadMarket(market);
   stamp(d);
   const sectors = d.sectors || [];
+  document.getElementById('actions').innerHTML = actionBox(d);
 
   const full = (d.quality_mode || '').includes('fundamentals');
   const sm = d.summary || {};
   document.getElementById('qbar').innerHTML = `<div class="qbar">
     <b>Every recommendation passed</b>
     <span class="ok">✓ not falling</span>
-    <span class="${full ? 'ok' : 'off'}">✓ fundamentals</span>
+    <span class="${full ? 'ok' : 'off'}">✓ latest-quarter fundamentals</span>
     <span class="${full ? 'ok' : 'off'}">✓ estimates not being cut</span>
     <span class="muted">${sm.quality_passed ?? '—'} of ${sm.screened ?? '—'} screened names qualify${
       full ? '' : ' · <strong>price-structure only this run</strong> (run without --no-gate for the full screen)'}</span>
@@ -200,8 +268,10 @@ async function render() {
   const picks = d.picks || [];
   document.getElementById('picks-wrap').innerHTML = picks.length ? `
     <div class="card"><h2>Top ${picks.length} picks across all sectors</h2>
-      <p class="hint">35% sector strength, 32% the name's own strength inside its sector, 18%
-      forward expectations — analyst estimate revisions weighted most, price targets least.
+      <p class="hint">30% sector strength, 27% the name's own strength inside its sector, 13%
+      fundamental quality on the latest results (return on capital, sales and profit growth),
+      15% forward expectations — analyst estimate revisions weighted most, price targets least.
+      <strong>Strongest names, not buy signals:</strong> buy only where the sector says BUY above.
       Names with no analyst coverage are treated as average rather than rewarded or penalised.
       Every name here passed the quality gate above. Capped at two per sector — five names
       from one sector would be one bet, not five.</p>
@@ -304,7 +374,7 @@ async function render() {
       if (k === 'breadth_50d') return `<td class="num" data-sort="${v ?? ''}">${v == null ? '—' : v + '%'}</td>`;
       if (k === 'members') return `<td class="num muted" data-sort="${v ?? ''}">${v ?? '—'}</td>`;
       if (k === 'osc_slope') return `<td class="num ${cls(v)}" data-sort="${v ?? ''}">${v == null ? '—' : (v >= 0 ? '+' : '') + num(v, 0)}</td>`;
-      if (k === 'oscillator') return `<td class="num" data-sort="${v ?? ''}">${v ?? '—'}</td>`;
+      if (k === 'oscillator') return `<td class="num" data-sort="${v ?? ''}">${v == null ? '—' : num(v, 0)}</td>`;
       if (pctCols.has(k)) {
         const rise = s['rising_' + k.replace('dist_', '')];
         return `<td class="num ${cls(v)}" data-sort="${v ?? ''}">${sgn(v)}${
@@ -327,6 +397,7 @@ function showErr(e) {
   document.getElementById('stamp').textContent = 'No data loaded';
   document.getElementById('zones').innerHTML = failureHtml(e, market);
   document.getElementById('picks-wrap').innerHTML = '';
+  document.getElementById('actions').innerHTML = '';
   document.getElementById('league-card').style.display = 'none';
   document.getElementById('tech-card').style.display = 'none';
 }

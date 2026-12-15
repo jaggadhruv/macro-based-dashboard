@@ -132,10 +132,11 @@ function stamp(d) {
   if (el) {
     el.innerHTML =
       `<span class="freshdot ${f.cls}" title="Snapshot is ${f.label}"></span>` +
-      `Updated <b>${age ? age.text : d.generated_utc}</b>` +
+      `Updated&nbsp;<b>${age ? age.text : d.generated_utc}</b>&nbsp;` +
       `<span class="dim"> · data through <b>${d.data_through}</b>` +
       ` · refreshes ${every === 7 ? 'weekly' : every === 1 ? 'daily' : 'every ' + every + ' days'}` +
-      ` · ${d.summary.themes} sectors, ${d.summary.themes_in_cycle} in cycle</span>`;
+      ` · ${d.summary.themes} sectors, ${d.summary.themes_in_cycle} in cycle` +
+      (d.code_version ? ` · code ${d.code_version}` : ' · code: old version') + `</span>`;
     el.title = age
       ? `Snapshot generated ${age.local} your time (${d.generated_utc}).\n` +
         `Latest closing prices are from ${d.data_through}.`
