@@ -1,0 +1,67 @@
+{
+ "date": "2026-12-15",
+ "market": "us",
+ "config": {
+  "entry_zone": 25.0,
+  "exit_zone": 75.0,
+  "confirm_days": 3,
+  "ma_window": 200,
+  "smooth": 10,
+  "percentile_window": 750,
+  "n_tier1": 4,
+  "n_tier2": 4,
+  "tier1_weight": 0.7,
+  "stop_loss": 0.2,
+  "max_hold_days": 252,
+  "fresh_cycle_weeks": 8,
+  "exit_recent_weeks": 4,
+  "picks_per_sector": 5,
+  "gate_pool": 20,
+  "require_forward_coverage": false,
+  "stale_after_days": 4,
+  "refresh_every_days": 7
+ },
+ "themes": {
+  "Semis & AI infra": {
+   "oscillator": 6.933333333333333,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Software": {
+   "oscillator": 64.13333333333333,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Banks & financials": {
+   "oscillator": 0.9333333333333335,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Energy": {
+   "oscillator": 29.333333333333332,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Industrials & defence": {
+   "oscillator": 16.133333333333333,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Healthcare": {
+   "oscillator": 70.13333333333334,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Consumer": {
+   "oscillator": 79.60000000000001,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Materials & miners": {
+   "oscillator": 34.266666666666666,
+   "in_cycle": false,
+   "basket": []
+  }
+ },
+ "technical": []
+}
