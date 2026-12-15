@@ -1,7 +1,7 @@
 {
  "market": "us",
- "generated_utc": "2026-12-15 11:35 UTC",
- "generated_iso": "2026-12-15T11:35:04Z",
+ "generated_utc": "2026-12-15 11:44 UTC",
+ "generated_iso": "2026-12-15T11:44:23Z",
  "data_through": "2026-12-14",
  "code_version": "2026-12-15a",
  "config": {
@@ -22016,7 +22016,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.221229
     },
     {
      "ticker": "PG",
@@ -22039,7 +22039,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.270389
     },
     {
      "ticker": "DRI",
@@ -22169,7 +22169,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.170604
     },
     {
      "ticker": "SBUX",
@@ -22253,7 +22253,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.272701
     },
     {
      "ticker": "WMT",
@@ -22425,7 +22425,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.150869
     },
     {
      "ticker": "BKNG",
@@ -22509,7 +22509,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.264585
     },
     {
      "ticker": "ETSY",
@@ -22532,7 +22532,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 1.599762
     },
     {
      "ticker": "ROST",
@@ -25178,7 +25178,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.234943
     },
     {
      "ticker": "CRS",
@@ -25304,7 +25304,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.227938
     },
     {
      "ticker": "MOS",
@@ -25480,7 +25480,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.397365
     },
     {
      "ticker": "IP",
@@ -25545,7 +25545,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.200073
     },
     {
      "ticker": "CF",
@@ -25568,7 +25568,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.524897
     },
     {
      "ticker": "AA",
@@ -25667,7 +25667,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.275054
     },
     {
      "ticker": "CLF",
@@ -25690,7 +25690,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": -0.006111
     },
     {
      "ticker": "DOW",
@@ -25732,7 +25732,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.107077
     }
    ],
    "score": 50.4,

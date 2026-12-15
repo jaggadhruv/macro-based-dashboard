@@ -1,7 +1,7 @@
 {
  "market": "india",
- "generated_utc": "2026-12-15 11:34 UTC",
- "generated_iso": "2026-12-15T11:34:16Z",
+ "generated_utc": "2026-12-15 11:43 UTC",
+ "generated_iso": "2026-12-15T11:43:43Z",
  "data_through": "2026-12-15",
  "code_version": "2026-12-15a",
  "config": {
@@ -11673,7 +11673,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.214959
     },
     {
      "ticker": "NAVINFLUOR.NS",
@@ -11696,7 +11696,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.231118
     },
     {
      "ticker": "GLENMARK.NS",
@@ -11914,7 +11914,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.154435
     },
     {
      "ticker": "GRANULES.NS",
@@ -11937,7 +11937,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.156478
     },
     {
      "ticker": "ZYDUSLIFE.NS",
@@ -11960,7 +11960,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.150246
     },
     {
      "ticker": "LUPIN.NS",
@@ -12021,7 +12021,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.056383
     },
     {
      "ticker": "AJANTPHARM.NS",
@@ -12044,7 +12044,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.34548
     },
     {
      "ticker": "DEEPAKNTR.NS",
@@ -12086,7 +12086,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.189424
     },
     {
      "ticker": "DRREDDY.NS",
@@ -12239,7 +12239,7 @@
      "gate_passed": false,
      "gate_reasons": "no_data",
      "revenue_growth": null,
-     "roce": null
+     "roce": 0.087871
     },
     {
      "ticker": "ALKYLAMINE.NS",
