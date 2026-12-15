@@ -1,0 +1,67 @@
+{
+ "date": "2026-12-15",
+ "market": "india",
+ "config": {
+  "entry_zone": 25.0,
+  "exit_zone": 75.0,
+  "confirm_days": 3,
+  "ma_window": 200,
+  "smooth": 10,
+  "percentile_window": 750,
+  "n_tier1": 4,
+  "n_tier2": 4,
+  "tier1_weight": 0.7,
+  "stop_loss": 0.2,
+  "max_hold_days": 252,
+  "fresh_cycle_weeks": 8,
+  "exit_recent_weeks": 4,
+  "picks_per_sector": 5,
+  "gate_pool": 20,
+  "require_forward_coverage": false,
+  "stale_after_days": 4,
+  "refresh_every_days": 7
+ },
+ "themes": {
+  "Capital goods": {
+   "oscillator": 26.0,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Power & utilities": {
+   "oscillator": 8.933333333333334,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Defence & rail": {
+   "oscillator": 43.333333333333336,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Pharma & chemicals": {
+   "oscillator": 55.733333333333334,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Banks & financials": {
+   "oscillator": 55.06666666666666,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Auto & ancillaries": {
+   "oscillator": 47.86666666666667,
+   "in_cycle": false,
+   "basket": []
+  },
+  "IT & digital": {
+   "oscillator": 65.86666666666666,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Metals & materials": {
+   "oscillator": 1.2,
+   "in_cycle": false,
+   "basket": []
+  }
+ },
+ "technical": []
+}
