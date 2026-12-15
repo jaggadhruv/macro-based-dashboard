@@ -38,7 +38,7 @@
    "basket": []
   },
   "Energy": {
-   "oscillator": 29.333333333333332,
+   "oscillator": 31.466666666666665,
    "in_cycle": false,
    "basket": []
   },
@@ -48,12 +48,12 @@
    "basket": []
   },
   "Healthcare": {
-   "oscillator": 70.13333333333334,
+   "oscillator": 70.53333333333333,
    "in_cycle": false,
    "basket": []
   },
   "Consumer": {
-   "oscillator": 79.60000000000001,
+   "oscillator": 80.13333333333334,
    "in_cycle": false,
    "basket": []
   },
