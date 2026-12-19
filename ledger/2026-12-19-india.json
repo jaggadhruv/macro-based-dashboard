@@ -1,0 +1,187 @@
+{
+ "date": "2026-12-19",
+ "market": "india",
+ "config": {
+  "entry_zone": 25.0,
+  "exit_zone": 75.0,
+  "confirm_days": 3,
+  "ma_window": 200,
+  "smooth": 10,
+  "percentile_window": 750,
+  "n_tier1": 4,
+  "n_tier2": 4,
+  "tier1_weight": 0.7,
+  "stop_loss": 0.2,
+  "max_hold_days": 252,
+  "fresh_cycle_weeks": 8,
+  "exit_recent_weeks": 4,
+  "picks_per_sector": 5,
+  "gate_pool": 20,
+  "require_forward_coverage": false,
+  "stale_after_days": 4,
+  "refresh_every_days": 7
+ },
+ "themes": {
+  "Capital goods": {
+   "oscillator": 22.666666666666664,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Power & utilities": {
+   "oscillator": 7.466666666666668,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Defence & rail": {
+   "oscillator": 42.13333333333333,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Pharma & chemicals": {
+   "oscillator": 56.8,
+   "in_cycle": true,
+   "basket": [
+    {
+     "ticker": "AJANTPHARM.NS",
+     "rank": 1,
+     "tier": "T1",
+     "weight": 0.175
+    },
+    {
+     "ticker": "NAVINFLUOR.NS",
+     "rank": 2,
+     "tier": "T1",
+     "weight": 0.175
+    },
+    {
+     "ticker": "FINEORG.NS",
+     "rank": 3,
+     "tier": "T1",
+     "weight": 0.175
+    },
+    {
+     "ticker": "GRANULES.NS",
+     "rank": 4,
+     "tier": "T1",
+     "weight": 0.175
+    },
+    {
+     "ticker": "MANKIND.NS",
+     "rank": 5,
+     "tier": "T2",
+     "weight": 0.15
+    },
+    {
+     "ticker": "BALAMINES.NS",
+     "rank": 6,
+     "tier": "T2",
+     "weight": 0.15
+    }
+   ]
+  },
+  "Banks & financials": {
+   "oscillator": 50.13333333333333,
+   "in_cycle": true,
+   "basket": [
+    {
+     "ticker": "CHOLAFIN.NS",
+     "rank": 1,
+     "tier": "T1",
+     "weight": 0.3333
+    },
+    {
+     "ticker": "SHRIRAMFIN.NS",
+     "rank": 2,
+     "tier": "T1",
+     "weight": 0.3333
+    },
+    {
+     "ticker": "IIFL.NS",
+     "rank": 3,
+     "tier": "T1",
+     "weight": 0.3333
+    }
+   ]
+  },
+  "Auto & ancillaries": {
+   "oscillator": 52.53333333333333,
+   "in_cycle": false,
+   "basket": []
+  },
+  "IT & digital": {
+   "oscillator": 66.13333333333333,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Metals & materials": {
+   "oscillator": 0.4,
+   "in_cycle": false,
+   "basket": []
+  }
+ },
+ "technical": [
+  {
+   "ticker": "SHYAMMETL.NS",
+   "signal": "pullback",
+   "quality": 68.1,
+   "entry": 1283.0,
+   "stop": 1195.57,
+   "target": 1545.29,
+   "reward_risk": 3.0
+  },
+  {
+   "ticker": "SANSERA.NS",
+   "signal": "pullback",
+   "quality": 66.6,
+   "entry": 5247.8,
+   "stop": 4618.06,
+   "target": 7137.01,
+   "reward_risk": 3.0
+  },
+  {
+   "ticker": "BAJFINANCE.NS",
+   "signal": "pullback",
+   "quality": 64.2,
+   "entry": 1088.0,
+   "stop": 1004.77,
+   "target": 1337.69,
+   "reward_risk": 3.0
+  },
+  {
+   "ticker": "SOLARINDS.NS",
+   "signal": "pullback",
+   "quality": 63.4,
+   "entry": 19900.0,
+   "stop": 18050.0,
+   "target": 25450.0,
+   "reward_risk": 3.0
+  },
+  {
+   "ticker": "UNOMINDA.NS",
+   "signal": "pullback",
+   "quality": 62.9,
+   "entry": 1377.0,
+   "stop": 1235.98,
+   "target": 1800.06,
+   "reward_risk": 3.0
+  },
+  {
+   "ticker": "LUMAXTECH.NS",
+   "signal": "squeeze",
+   "quality": 61.7,
+   "entry": 2437.7,
+   "stop": 2145.18,
+   "target": 3364.3,
+   "reward_risk": 3.17
+  },
+  {
+   "ticker": "MOTHERSON.NS",
+   "signal": "squeeze",
+   "quality": 61.5,
+   "entry": 166.17,
+   "stop": 147.27,
+   "target": 222.87,
+   "reward_risk": 3.0
+  }
+ ]
+}

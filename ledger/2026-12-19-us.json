@@ -1,0 +1,189 @@
+{
+ "date": "2026-12-19",
+ "market": "us",
+ "config": {
+  "entry_zone": 25.0,
+  "exit_zone": 75.0,
+  "confirm_days": 3,
+  "ma_window": 200,
+  "smooth": 10,
+  "percentile_window": 750,
+  "n_tier1": 4,
+  "n_tier2": 4,
+  "tier1_weight": 0.7,
+  "stop_loss": 0.2,
+  "max_hold_days": 252,
+  "fresh_cycle_weeks": 8,
+  "exit_recent_weeks": 4,
+  "picks_per_sector": 5,
+  "gate_pool": 20,
+  "require_forward_coverage": false,
+  "stale_after_days": 4,
+  "refresh_every_days": 7
+ },
+ "themes": {
+  "Semis & AI infra": {
+   "oscillator": 8.0,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Software": {
+   "oscillator": 63.46666666666667,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Banks & financials": {
+   "oscillator": 0.13333333333333333,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Energy": {
+   "oscillator": 10.0,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Industrials & defence": {
+   "oscillator": 13.066666666666665,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Healthcare": {
+   "oscillator": 64.66666666666666,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Consumer": {
+   "oscillator": 68.66666666666667,
+   "in_cycle": false,
+   "basket": []
+  },
+  "Materials & miners": {
+   "oscillator": 18.133333333333333,
+   "in_cycle": true,
+   "basket": [
+    {
+     "ticker": "STLD",
+     "rank": 1,
+     "tier": "T1",
+     "weight": 0.175
+    },
+    {
+     "ticker": "NEM",
+     "rank": 2,
+     "tier": "T1",
+     "weight": 0.175
+    },
+    {
+     "ticker": "FCX",
+     "rank": 3,
+     "tier": "T1",
+     "weight": 0.175
+    },
+    {
+     "ticker": "ATI",
+     "rank": 4,
+     "tier": "T1",
+     "weight": 0.175
+    },
+    {
+     "ticker": "CF",
+     "rank": 5,
+     "tier": "T2",
+     "weight": 0.3
+    }
+   ]
+  }
+ },
+ "technical": [
+  {
+   "ticker": "MMM",
+   "signal": "pullback",
+   "quality": 69.5,
+   "entry": 185.43,
+   "stop": 174.7,
+   "target": 217.62,
+   "reward_risk": 3.0
+  },
+  {
+   "ticker": "BOX",
+   "signal": "pullback",
+   "quality": 68.6,
+   "entry": 45.36,
+   "stop": 41.36,
+   "target": 57.35,
+   "reward_risk": 3.0
+  },
+  {
+   "ticker": "REGN",
+   "signal": "pullback",
+   "quality": 68.4,
+   "entry": 1029.9,
+   "stop": 906.31,
+   "target": 1400.66,
+   "reward_risk": 3.0
+  },
+  {
+   "ticker": "RTX",
+   "signal": "pullback",
+   "quality": 68.1,
+   "entry": 201.7,
+   "stop": 189.58,
+   "target": 238.06,
+   "reward_risk": 3.0
+  },
+  {
+   "ticker": "DOCU",
+   "signal": "pullback",
+   "quality": 67.1,
+   "entry": 80.64,
+   "stop": 71.47,
+   "target": 108.15,
+   "reward_risk": 3.0
+  },
+  {
+   "ticker": "GD",
+   "signal": "pullback",
+   "quality": 67.1,
+   "entry": 367.42,
+   "stop": 340.69,
+   "target": 447.61,
+   "reward_risk": 3.0
+  },
+  {
+   "ticker": "LLY",
+   "signal": "pullback",
+   "quality": 66.3,
+   "entry": 1315.0,
+   "stop": 1246.68,
+   "target": 1519.96,
+   "reward_risk": 3.0
+  },
+  {
+   "ticker": "MCK",
+   "signal": "squeeze",
+   "quality": 62.5,
+   "entry": 1058.97,
+   "stop": 931.89,
+   "target": 1440.2,
+   "reward_risk": 3.0
+  },
+  {
+   "ticker": "FAST",
+   "signal": "squeeze",
+   "quality": 61.3,
+   "entry": 52.16,
+   "stop": 47.06,
+   "target": 67.46,
+   "reward_risk": 3.0
+  },
+  {
+   "ticker": "EW",
+   "signal": "squeeze",
+   "quality": 60.8,
+   "entry": 105.9,
+   "stop": 93.19,
+   "target": 144.02,
+   "reward_risk": 3.0
+  }
+ ]
+}
